@@ -152,9 +152,11 @@ func _download_next(slug: String, dir_path: String) -> void:
 		if mf != null:
 			mf.store_string(JSON.stringify(_current_meta, "\t"))
 			mf.close()
-		GameState.register_dlc_character(_current_meta, dir_path)
-		GameState.unlock_hero(slug)
-		GameState.save_to_slot(0)
+		var gs := get_node_or_null("/root/GameState")
+		if gs != null:
+			gs.register_dlc_character(_current_meta, dir_path)
+			gs.unlock_hero(slug)
+			gs.save_to_slot(0)
 		_busy = false
 		character_downloaded.emit(true, slug, "")
 		return
