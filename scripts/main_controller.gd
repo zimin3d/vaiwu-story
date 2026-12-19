@@ -235,7 +235,7 @@ func _show_characters_screen(from_title: bool) -> void:
 		sb.bg_color = Color(0.13, 0.15, 0.26, 0.96) if unlocked else Color(0.07, 0.07, 0.11, 0.88)
 		sb.border_color = (spec["color"] as Color) if in_party else (Color(0.45, 0.50, 0.68) if unlocked else Color(0.22, 0.22, 0.28))
 		card.add_theme_stylebox_override("normal", sb)
-		var s_cap := slug
+		var s_cap: String = String(slug)
 		card.pressed.connect(func():
 			if not unlocked: return
 			var pos := GameState.party.find(s_cap)
@@ -443,7 +443,7 @@ func _show_world_map() -> void:
 		)
 		btn.position = pos - Vector2(130, 44)
 		btn.disabled = not unlocked
-		var node_dict := n
+		var node_dict: Dictionary = n
 		btn.pressed.connect(func(): _enter_map_node(node_dict))
 		map_area.add_child(btn)
 
@@ -546,7 +546,7 @@ func _show_town_screen(tab: int = 0) -> void:
 			var wlv: int = int(GameState.weapon_levels.get(slug, 1))
 			var g_cost := 50 * wlv
 			var o_cost := wlv
-			var s_cap := slug
+			var s_cap: String = String(slug)
 			var b := _mk_btn(
 				"⚒ %s — %s (+%d → +%d)  |  Цена: %d золота, %d руды" % [
 					String(spec["name"]), String(spec["weapon"]), wlv, wlv + 1, g_cost, o_cost
