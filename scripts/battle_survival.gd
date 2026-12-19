@@ -33,10 +33,17 @@ func _ready() -> void:
 	_max_hp = float(GameState.get_hero_hp(hero_slug))
 	_hp = _max_hp
 
+	var vp := get_viewport_rect().size
+	if vp.x < 200.0: vp = Vector2(1920.0, 1080.0)
+	_hero_pos = vp * 0.5
+	_target_pos = _hero_pos
+
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/floors/floor_forest.png") as Texture2D
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_TILE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
 	_slime_tex = load("res://assets/sprites/monster_slime_side.png") as Texture2D
@@ -98,21 +105,23 @@ func _process(delta: float) -> void:
 		battle_finished.emit(true, {"gold": 90 + _kills * 12, "ore": 3, "crystal": 1, "essence": 0})
 		return
 
+	var vp := get_viewport_rect().size
+	if vp.x < 200.0: vp = Vector2(1920.0, 1080.0)
 	var dir := _target_pos - _hero_pos
 	if dir.length() > 10.0:
 		_hero_pos += dir.normalized() * minf(dir.length(), 430.0 * delta)
 		_hero_spr.flip_h = dir.x > 0.0
-	_hero_pos.x = clampf(_hero_pos.x, 80.0, size.x - 80.0)
-	_hero_pos.y = clampf(_hero_pos.y, 120.0, size.y - 100.0)
+	_hero_pos.x = clampf(_hero_pos.x, 80.0, vp.x - 80.0)
+	_hero_pos.y = clampf(_hero_pos.y, 120.0, vp.y - 100.0)
 	_hero_spr.position = _hero_pos - Vector2(75, 75)
 
 	_spawn_cd -= delta
 	if _spawn_cd <= 0.0 and _enemies.size() < 12:
 		_spawn_cd = 0.85
 		var edge := randi() % 4
-		var p := Vector2(randf_range(80, size.x - 80), 110) if edge == 0 else (
-			Vector2(randf_range(80, size.x - 80), size.y - 90) if edge == 1 else (
-			Vector2(60, randf_range(120, size.y - 100)) if edge == 2 else Vector2(size.x - 60, randf_range(120, size.y - 100))
+		var p := Vector2(randf_range(80, vp.x - 80), 110) if edge == 0 else (
+			Vector2(randf_range(80, vp.x - 80), vp.y - 90) if edge == 1 else (
+			Vector2(60, randf_range(120, vp.y - 100)) if edge == 2 else Vector2(vp.x - 60, randf_range(120, vp.y - 100))
 		))
 		var tr := TextureRect.new()
 		tr.texture = _slime_tex if randf() < 0.6 else _bat_tex
