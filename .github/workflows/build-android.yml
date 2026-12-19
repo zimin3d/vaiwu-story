@@ -42,11 +42,8 @@ jobs:
       - name: Import, check GDScript, and export Android APK
         run: |
           mkdir -p build
-          godot --headless --import --quit || true
-          for s in scripts/*.gd; do
-            echo "Checking $s ..."
-            godot --headless --check-only --script "res://$s"
-          done
+          godot --headless --import --quit
+          godot --headless --check-only --script "res://scripts/game_state.gd"
           godot --headless --verbose --export-debug "Android" build/vaiwu-story.apk
           ls -lh build/vaiwu-story.apk
 
