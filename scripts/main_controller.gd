@@ -11,6 +11,8 @@ var _battle_holder: Node
 var _api_client: Node
 var _active_battle: Node = null
 var _active_node_id: String = ""
+var _selected_map_node_id: String = "village_oak"
+var _active_town_node: Dictionary = {}
 var _portraits: Dictionary = {}
 var _api_catalog: Array = []
 var _api_status: String = "Нажми «Обновить каталог», чтобы загрузить список персонажей с сервера."
@@ -459,7 +461,7 @@ func _show_settings_screen(from_title: bool) -> void:
 # ============================================================================
 func _show_world_map() -> void:
 	_clear_screen()
-	_make_bg("res://assets/backgrounds/party_bg_forest_pano.png", 0.62)
+	_make_bg("res://assets/ui/world_map_bg.png", 0.22)
 
 	# Top resource bar
 	var top := Panel.new()
@@ -500,58 +502,145 @@ func _show_world_map() -> void:
 	# Roads between map nodes
 	var map_area := Control.new()
 	map_area.set_anchors_preset(Control.PRESET_FULL_RECT)
-	map_area.offset_top = 96; map_area.offset_bottom = -130
+	map_area.offset_top = 96; map_area.offset_bottom = -148
 	_screen_root.add_child(map_area)
 
 	var vp := get_viewport().get_visible_rect().size
 	var map_w := vp.x
-	var map_h := vp.y - 226.0
+	var map_h := vp.y - 244.0
 	var node_pos_map: Dictionary = {}
 	for n in GameState.CHAPTER1_NODES:
 		var p: Vector2 = n["pos"]
 		node_pos_map[String(n["id"])] = Vector2(p.x * map_w, p.y * map_h)
 
 	for edge in GameState.CHAPTER1_EDGES:
+		var a_id: String = String(edge[0])
+		var b_id: String = String(edge[1])
+		var both_open := GameState.is_node_unlocked(a_id) and GameState.is_node_unlocked(b_id)
 		var line := Line2D.new()
-		line.width = 8.0
-		line.default_color = Color(0.92, 0.84, 0.56, 0.65)
-		line.add_point(node_pos_map[String(edge[0])] as Vector2)
-		line.add_point(node_pos_map[String(edge[1])] as Vector2)
+		line.width = 9.0 if both_open else 6.0
+		line.default_color = Color(1.0, 0.88, 0.45, 0.88) if both_open else Color(0.22, 0.22, 0.28, 0.55)
+		line.add_point(node_pos_map[a_id] as Vector2)
+		line.add_point(node_pos_map[b_id] as Vector2)
 		map_area.add_child(line)
 
-	# Interactive Map Nodes
-	var icons := {"town": "🏠", "survival": "🌪️", "story": "💬", "party3d": "⚔️", "duel": "🏆", "boss3d": "🐉"}
-	var cols := {
-		"town": Color(0.20, 0.52, 0.44), "survival": Color(0.24, 0.56, 0.28),
-		"story": Color(0.46, 0.34, 0.70), "party3d": Color(0.76, 0.34, 0.24),
-		"duel": Color(0.78, 0.56, 0.16), "boss3d": Color(0.68, 0.14, 0.26),
-	}
+	# Ensure selected node is valid
+	if GameState.get_node_by_id(_selected_map_node_id).is_empty():
+		_selected_map_node_id = "village_oak"
 
-	var desc_lbl := Label.new()
-	desc_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	desc_lbl.offset_top = -110; desc_lbl.offset_bottom = -20
-	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	desc_lbl.add_theme_font_size_override("font_size", 28)
-	desc_lbl.text = "Выбери точку на карте путешествия, чтобы отправиться туда!"
-	_screen_root.add_child(desc_lbl)
-
+	# Picture-based Interactive Map Nodes (village -> trade town -> royal citadel scale!)
 	for n in GameState.CHAPTER1_NODES:
 		var nid: String = String(n["id"])
-		var ntype: String = String(n["type"])
 		var unlocked := GameState.is_node_unlocked(nid)
 		var done := GameState.completed_nodes.find(nid) >= 0
+		var is_sel := nid == _selected_map_node_id
+		var sz := float(n.get("size", 124))
 		var pos: Vector2 = node_pos_map[nid] as Vector2
-		var btn := _mk_btn(
-			"%s %s%s" % [String(icons[ntype]), String(n["name"]), " ✓" if done else ""],
-			cols[ntype] as Color if unlocked else Color(0.18, 0.18, 0.24),
-			260, 88, 22
+
+		var node_btn := Button.new()
+		node_btn.custom_minimum_size = Vector2(sz + 24.0, sz + 44.0)
+		node_btn.size = Vector2(sz + 24.0, sz + 44.0)
+		node_btn.position = pos - Vector2((sz + 24.0) * 0.5, (sz + 24.0) * 0.5)
+		var nsb := StyleBoxFlat.new()
+		nsb.bg_color = Color(0.08, 0.08, 0.14, 0.58 if is_sel else 0.25)
+		nsb.set_corner_radius_all(20)
+		nsb.border_width_left = 4 if is_sel else 2
+		nsb.border_width_right = 4 if is_sel else 2
+		nsb.border_width_top = 4 if is_sel else 2
+		nsb.border_width_bottom = 4 if is_sel else 2
+		nsb.border_color = Color(1.0, 0.88, 0.28) if is_sel else (Color(0.55, 0.90, 0.65, 0.85) if done else (Color(0.85, 0.88, 1.0, 0.55) if unlocked else Color(0.3, 0.3, 0.36, 0.4)))
+		node_btn.add_theme_stylebox_override("normal", nsb)
+		node_btn.add_theme_stylebox_override("hover", nsb)
+		node_btn.add_theme_stylebox_override("pressed", nsb)
+		var cap_id: String = nid
+		node_btn.pressed.connect(func():
+			_selected_map_node_id = cap_id
+			_show_world_map()
 		)
-		btn.position = pos - Vector2(130, 44)
-		btn.disabled = not unlocked
-		var node_dict: Dictionary = n
-		btn.pressed.connect(func(): _enter_map_node(node_dict))
-		map_area.add_child(btn)
+		map_area.add_child(node_btn)
+
+		var nvb := VBoxContainer.new()
+		nvb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		nvb.offset_left = 6; nvb.offset_top = 4; nvb.offset_right = -6; nvb.offset_bottom = -4
+		nvb.alignment = BoxContainer.ALIGNMENT_CENTER
+		nvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		node_btn.add_child(nvb)
+
+		var ic := TextureRect.new()
+		ic.texture = load(String(n["icon"])) as Texture2D
+		ic.custom_minimum_size = Vector2(sz, sz)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not unlocked:
+			ic.modulate = Color(0.28, 0.28, 0.34, 0.78)
+		nvb.add_child(ic)
+
+		var badge_panel := PanelContainer.new()
+		badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bsb := StyleBoxFlat.new()
+		bsb.bg_color = Color(0.05, 0.06, 0.12, 0.90)
+		bsb.set_corner_radius_all(8)
+		bsb.content_margin_left = 6; bsb.content_margin_right = 6; bsb.content_margin_top = 2; bsb.content_margin_bottom = 2
+		badge_panel.add_theme_stylebox_override("panel", bsb)
+		nvb.add_child(badge_panel)
+
+		var lbl := Label.new()
+		lbl.text = "%s%s" % [String(n["name"]), " ✓" if done else ("" if unlocked else " 🔒")]
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 18)
+		lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.62) if is_sel else Color(0.95, 0.96, 1.0))
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge_panel.add_child(lbl)
+
+	# Bottom 2-step UX preview dock for selected node
+	var sel_node := GameState.get_node_by_id(_selected_map_node_id)
+	var sel_unlocked := GameState.is_node_unlocked(_selected_map_node_id)
+	var dock := Panel.new()
+	dock.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	dock.offset_top = -142
+	var dsb := StyleBoxFlat.new()
+	dsb.bg_color = Color(0.06, 0.07, 0.14, 0.94)
+	dsb.border_width_top = 3
+	dsb.border_color = Color(1.0, 0.86, 0.34, 0.78)
+	dock.add_theme_stylebox_override("panel", dsb)
+	_screen_root.add_child(dock)
+
+	var dhb := HBoxContainer.new()
+	dhb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dhb.offset_left = 28; dhb.offset_top = 14; dhb.offset_right = -28; dhb.offset_bottom = -14
+	dhb.add_theme_constant_override("separation", 24)
+	dock.add_child(dhb)
+
+	var dic := TextureRect.new()
+	dic.texture = load(String(sel_node["icon"])) as Texture2D
+	dic.custom_minimum_size = Vector2(108, 108)
+	dic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dhb.add_child(dic)
+
+	var dvb := VBoxContainer.new()
+	dvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dvb.alignment = BoxContainer.ALIGNMENT_CENTER
+	dhb.add_child(dvb)
+
+	var dtitle := Label.new()
+	dtitle.text = String(sel_node["name"])
+	dtitle.add_theme_font_size_override("font_size", 32)
+	dtitle.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
+	dvb.add_child(dtitle)
+
+	var ddesc := Label.new()
+	ddesc.text = String(sel_node["desc"]) if sel_unlocked else "🔒 Локация закрыта — пройди предыдущую точку маршрута!"
+	ddesc.add_theme_font_size_override("font_size", 23)
+	ddesc.add_theme_color_override("font_color", Color(0.86, 0.90, 0.98))
+	dvb.add_child(ddesc)
+
+	var go_btn := _mk_btn("Отправиться →" if sel_unlocked else "🔒 Закрыто", Color(0.18, 0.62, 0.36), 310, 88, 28)
+	go_btn.disabled = not sel_unlocked
+	var sel_cap: Dictionary = sel_node
+	go_btn.pressed.connect(func(): _enter_map_node(sel_cap))
+	dhb.add_child(go_btn)
 
 
 func _enter_map_node(n: Dictionary) -> void:
@@ -559,7 +648,8 @@ func _enter_map_node(n: Dictionary) -> void:
 	GameState.current_node_id = _active_node_id
 	var ntype: String = String(n["type"])
 	if ntype == "town":
-		_show_town_screen()
+		_active_town_node = n
+		_show_town_screen(0)
 	elif ntype == "story":
 		_show_story_event()
 	elif ntype == "survival":
@@ -571,11 +661,17 @@ func _enter_map_node(n: Dictionary) -> void:
 
 
 # ============================================================================
-# 6. ГОРОД ОУКХЕЙВЕН (ТОРГОВЕЦ / КУЗНИЦА / ТАВЕРНА)
+# 6. ГОРОДА И ДЕРЕВНИ (ПРОГРЕССИЯ: ДЕРЕВНЯ -> ГОРОД ВАЛДЕН -> СТОЛИЦА СОЛАРИС)
 # ============================================================================
 func _show_town_screen(tab: int = 0) -> void:
 	_clear_screen()
-	_make_bg("res://assets/backgrounds/party_bg_ruins_pano.png", 0.72)
+	if _active_town_node.is_empty():
+		_active_town_node = GameState.get_node_by_id("village_oak")
+	var town_name: String = String(_active_town_node.get("name", "Деревня Оукхейвен"))
+	var town_tier: int = int(_active_town_node.get("tier", 1))
+	var town_bg: String = String(_active_town_node.get("bg", "res://assets/ui/town_village_bg.png"))
+	var max_wlv := GameState.get_town_max_weapon_lv(town_tier)
+	_make_bg(town_bg, 0.56)
 
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -583,12 +679,13 @@ func _show_town_screen(tab: int = 0) -> void:
 	vb.add_theme_constant_override("separation", 20)
 	_screen_root.add_child(vb)
 
+	var tier_tag := "Маленькая деревня" if town_tier == 1 else ("Укреплённый город" if town_tier == 2 else "Столица королевства")
 	var hdr := Label.new()
-	hdr.text = "🏠 ГОРОД ОУКХЕЙВЕН   |   💰 %d   ⛏ %d   💎 %d   ✨ %d   🧪 %d" % [
-		GameState.gold, GameState.ore, GameState.crystal, GameState.essence, GameState.potions
+	hdr.text = "🏠 %s (%s)   |   💰 %d   ⛏ %d   💎 %d   🧪 %d" % [
+		town_name.to_upper(), tier_tag, GameState.gold, GameState.ore, GameState.crystal, GameState.potions
 	]
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 34)
+	hdr.add_theme_font_size_override("font_size", 32)
 	hdr.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
 	vb.add_child(hdr)
 
@@ -597,15 +694,15 @@ func _show_town_screen(tab: int = 0) -> void:
 	tabs.add_theme_constant_override("separation", 18)
 	vb.add_child(tabs)
 
-	var b_shop := _mk_btn("🛒 Торговец", Color(0.22, 0.52, 0.42) if tab == 0 else Color(0.18, 0.22, 0.34), 280, 70, 26)
+	var b_shop := _mk_btn("🛒 Лавка" if town_tier == 1 else "🛒 Рынок", Color(0.22, 0.52, 0.42) if tab == 0 else Color(0.18, 0.22, 0.34), 280, 70, 26)
 	b_shop.pressed.connect(func(): _show_town_screen(0))
 	tabs.add_child(b_shop)
 
-	var b_forge := _mk_btn("⚒ Кузница", Color(0.76, 0.42, 0.18) if tab == 1 else Color(0.18, 0.22, 0.34), 280, 70, 26)
+	var b_forge := _mk_btn("⚒ Кузница (до +%d)" % max_wlv, Color(0.76, 0.42, 0.18) if tab == 1 else Color(0.18, 0.22, 0.34), 310, 70, 24)
 	b_forge.pressed.connect(func(): _show_town_screen(1))
 	tabs.add_child(b_forge)
 
-	var b_tavern := _mk_btn("🍻 Таверна", Color(0.50, 0.28, 0.64) if tab == 2 else Color(0.18, 0.22, 0.34), 280, 70, 26)
+	var b_tavern := _mk_btn("🔥 Костёр" if town_tier == 1 else "🍻 Таверна", Color(0.50, 0.28, 0.64) if tab == 2 else Color(0.18, 0.22, 0.34), 260, 70, 26)
 	b_tavern.pressed.connect(func(): _show_town_screen(2))
 	tabs.add_child(b_tavern)
 
@@ -620,20 +717,22 @@ func _show_town_screen(tab: int = 0) -> void:
 	vb.add_child(content)
 
 	if tab == 0:
-		# Торговец
-		var items := [
-			{"label": "🧪 Купить Зелье HP (+110 HP в дуэлях) — 40 золота", "cost": 40, "act": "pot"},
-			{"label": "⛏ Купить Руду (для заточки оружия) — 35 золота", "cost": 35, "act": "ore"},
-			{"label": "💎 Купить Кристалл (для заточки) — 60 золота", "cost": 60, "act": "cry"},
-			{"label": "🎁 Подарок героиням (+1 Доверие всем в пати) — 90 золота", "cost": 90, "act": "gift"},
+		var items: Array = [
+			{"label": "🧪 Купить Зелье HP (+110 HP в дуэлях) — 40 золота", "cost": 40, "act": "pot", "min_tier": 1},
+			{"label": "⛏ Купить Руду (для заточки оружия) — 35 золота", "cost": 35, "act": "ore", "min_tier": 1},
+			{"label": "💎 Купить Кристалл (только в городах) — 60 золота", "cost": 60, "act": "cry", "min_tier": 2},
+			{"label": "🎁 Подарок героиням (+1 Доверие всем в пати) — 90 золота", "cost": 90, "act": "gift", "min_tier": 2},
 		]
 		for it in items:
+			var min_t: int = int(it["min_tier"])
 			var cost: int = int(it["cost"])
 			var act: String = String(it["act"])
-			var b := _mk_btn(String(it["label"]), Color(0.18, 0.36, 0.54), 980, 82, 26)
-			b.disabled = GameState.gold < cost
+			var locked_by_tier := town_tier < min_t
+			var txt_lbl: String = String(it["label"]) + ("  [Доступно в Валдене]" if locked_by_tier else "")
+			var b := _mk_btn(txt_lbl, Color(0.18, 0.36, 0.54), 1080, 82, 24)
+			b.disabled = locked_by_tier or GameState.gold < cost
 			b.pressed.connect(func():
-				if GameState.gold < cost: return
+				if locked_by_tier or GameState.gold < cost: return
 				GameState.gold -= cost
 				if act == "pot": GameState.potions += 1
 				elif act == "ore": GameState.ore += 1
@@ -646,22 +745,23 @@ func _show_town_screen(tab: int = 0) -> void:
 			)
 			content.add_child(b)
 	elif tab == 1:
-		# Кузница
 		for slug in GameState.unlocked_heroes:
-			var spec: Dictionary = GameState.HERO_DB[slug]
+			var spec: Dictionary = GameState.hero_db[slug]
 			var wlv: int = int(GameState.weapon_levels.get(slug, 1))
 			var g_cost := 50 * wlv
 			var o_cost := wlv
 			var s_cap: String = String(slug)
+			var at_cap := wlv >= max_wlv
+			var cap_hint := "  [Предел кузницы! Иди в более крупный город]" if at_cap else "  |  Цена: %d золота, %d руды" % [g_cost, o_cost]
 			var b := _mk_btn(
-				"⚒ %s — %s (+%d → +%d)  |  Цена: %d золота, %d руды" % [
-					String(spec["name"]), String(spec["weapon"]), wlv, wlv + 1, g_cost, o_cost
+				"⚒ %s — %s (+%d → +%d)%s" % [
+					String(spec["name"]), String(spec["weapon"]), wlv, wlv + 1, cap_hint
 				],
-				Color(0.58, 0.32, 0.16), 1120, 82, 24
+				Color(0.58, 0.32, 0.16), 1180, 82, 23
 			)
-			b.disabled = GameState.gold < g_cost or GameState.ore < o_cost
+			b.disabled = at_cap or GameState.gold < g_cost or GameState.ore < o_cost
 			b.pressed.connect(func():
-				if GameState.gold < g_cost or GameState.ore < o_cost: return
+				if at_cap or GameState.gold < g_cost or GameState.ore < o_cost: return
 				GameState.gold -= g_cost
 				GameState.ore -= o_cost
 				GameState.weapon_levels[s_cap] = wlv + 1
@@ -670,9 +770,13 @@ func _show_town_screen(tab: int = 0) -> void:
 			)
 			content.add_child(b)
 	else:
-		# Таверна
 		var info := Label.new()
-		info.text = "Уютная таверна Оукхейвена. Здесь отряд отдыхает перед дорогой, а героини делятся историями."
+		if town_tier == 1:
+			info.text = "Уютный костёр в деревне Оукхейвен. Можно перевести дух и сохранить прогресс."
+		elif town_tier == 2:
+			info.text = "Шумная таверна Валдена. Здесь собираются искатели приключений перед походом в руины."
+		else:
+			info.text = "Столица Соларис! Ты прошёл Главу 1 — в Главе 2 здесь откроется твой личный Дом героинь!"
 		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		info.add_theme_font_size_override("font_size", 28)
 		content.add_child(info)

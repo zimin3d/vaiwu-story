@@ -1,0 +1,120 @@
+extends SceneTree
+
+const GameStateScript := preload("res://scripts/game_state.gd")
+const ApiClientScript := preload("res://scripts/character_api_client.gd")
+
+var _passed := 0
+var _failed := 0
+
+
+func _assert(cond: bool, msg: String) -> void:
+	if cond:
+		_passed += 1
+		print("  [PASS] %s" % msg)
+	else:
+		_failed += 1
+		printerr("  [FAIL] %s" % msg)
+
+
+func _init() -> void:
+	print("=== Vaiwu Story Headless Test Suite ===")
+	_test_game_state_progression()
+	_test_town_tiers_and_economy()
+	_test_save_and_load_roundtrip()
+	_test_api_security_validation()
+	_test_required_assets_exist()
+	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
+	quit(0 if _failed == 0 else 1)
+
+
+func _test_game_state_progression() -> void:
+	var gs: Node = GameStateScript.new()
+	gs._ready()
+	_assert(gs.unlocked_heroes.size() == 1 and gs.unlocked_heroes[0] == "rin", "New game starts with only Rin unlocked")
+	_assert(gs.is_node_unlocked("village_oak"), "Starter village Oakhaven is unlocked")
+	_assert(gs.is_node_unlocked("forest_amb"), "Forest ambush is unlocked at start")
+	_assert(not gs.is_node_unlocked("old_bridge"), "Old bridge is locked before forest ambush")
+	_assert(not gs.is_node_unlocked("town_valden"), "Trade town Valden is locked before Old Bridge")
+	_assert(not gs.is_node_unlocked("citadel_solaris"), "Capital Citadel Solaris is locked before Boss")
+
+	gs.mark_node_completed("forest_amb")
+	_assert(gs.is_node_unlocked("old_bridge"), "Old bridge unlocks after forest ambush")
+	gs.mark_node_completed("old_bridge")
+	_assert(gs.is_node_unlocked("town_valden"), "Trade town Valden unlocks after Old Bridge")
+	_assert(gs.is_node_unlocked("ruins_3d"), "Ancient ruins unlock after Old Bridge")
+	_assert(gs.is_node_unlocked("arena_duel"), "Valden Arena unlocks after Old Bridge")
+
+	gs.mark_node_completed("ruins_3d")
+	_assert(gs.is_node_unlocked("dragon_boss"), "Chapter 1 Boss unlocks after Ancient Ruins")
+	gs.mark_node_completed("dragon_boss")
+	_assert(gs.is_node_unlocked("citadel_solaris"), "Capital Citadel Solaris unlocks after Boss")
+	gs.free()
+
+
+func _test_town_tiers_and_economy() -> void:
+	var gs: Node = GameStateScript.new()
+	gs._ready()
+	var v_node: Dictionary = gs.get_node_by_id("village_oak")
+	var t_node: Dictionary = gs.get_node_by_id("town_valden")
+	var c_node: Dictionary = gs.get_node_by_id("citadel_solaris")
+	_assert(int(v_node["tier"]) == 1 and int(t_node["tier"]) == 2 and int(c_node["tier"]) == 3, "Town tiers grow 1 -> 2 -> 3")
+	_assert(float(v_node["size"]) < float(t_node["size"]) and float(t_node["size"]) < float(c_node["size"]), "Map town icon sizes scale up with city size")
+	_assert(gs.get_town_max_weapon_lv(1) == 2 and gs.get_town_max_weapon_lv(2) == 5 and gs.get_town_max_weapon_lv(3) == 10, "Forge upgrade cap grows with town tier")
+
+	var base_atk: int = gs.get_hero_atk("rin")
+	gs.weapon_levels["rin"] = 3
+	_assert(gs.get_hero_atk("rin") > base_atk, "Upgrading weapon increases hero ATK")
+	gs.free()
+
+
+func _test_save_and_load_roundtrip() -> void:
+	var gs: Node = GameStateScript.new()
+	gs._ready()
+	gs.gold = 777
+	gs.ore = 19
+	gs.unlock_hero("akane")
+	gs.unlock_hero("hina")
+	gs.weapon_levels["akane"] = 4
+	_assert(gs.save_to_slot(5), "Saving to manual slot 5 succeeds")
+
+	gs.reset_new_game()
+	_assert(gs.gold == 180 and gs.unlocked_heroes.size() == 1, "Reset restores starter state")
+	_assert(gs.load_from_slot(5), "Loading from slot 5 succeeds")
+	_assert(gs.gold == 777 and gs.ore == 19, "Loaded resources match saved slot")
+	_assert(gs.unlocked_heroes.size() == 3, "Loaded unlocked heroes match saved slot")
+	_assert(int(gs.weapon_levels.get("akane", 1)) == 4, "Loaded weapon levels match saved slot")
+	gs.free()
+
+
+func _test_api_security_validation() -> void:
+	_assert(ApiClientScript.is_valid_slug("mira_01"), "Valid slug accepted")
+	_assert(not ApiClientScript.is_valid_slug("../evil"), "Path traversal slug rejected")
+	_assert(not ApiClientScript.is_valid_slug("a/b"), "Slash in slug rejected")
+	_assert(not ApiClientScript.is_valid_slug(""), "Empty slug rejected")
+	_assert(ApiClientScript.is_valid_base_url("http://192.168.0.176:8000"), "HTTP base URL accepted")
+	_assert(ApiClientScript.is_valid_base_url("https://api.example.com"), "HTTPS base URL accepted")
+	_assert(not ApiClientScript.is_valid_base_url("file:///etc/passwd"), "file:// scheme rejected")
+	_assert(not ApiClientScript.is_valid_base_url("javascript:alert(1)"), "javascript: scheme rejected")
+	_assert(not ApiClientScript.is_valid_image_buffer(PackedByteArray([1, 2, 3, 4])), "Invalid non-PNG buffer rejected")
+
+
+func _test_required_assets_exist() -> void:
+	var required := [
+		"res://assets/ui/world_map_bg.png",
+		"res://assets/ui/town_village_bg.png",
+		"res://assets/ui/town_city_bg.png",
+		"res://assets/map_nodes/node_village.png",
+		"res://assets/map_nodes/node_forest.png",
+		"res://assets/map_nodes/node_bridge.png",
+		"res://assets/map_nodes/node_town.png",
+		"res://assets/map_nodes/node_ruins.png",
+		"res://assets/map_nodes/node_arena.png",
+		"res://assets/map_nodes/node_boss.png",
+		"res://assets/map_nodes/node_citadel.png",
+		"res://assets/portraits/portrait_rin.png",
+		"res://assets/floors/floor_ruins.png",
+		"res://assets/floors/floor_forest.png",
+		"res://assets/floors/floor_dragon.png",
+	]
+	for p in required:
+		_assert(FileAccess.file_exists(p), "Asset exists: %s" % p)
