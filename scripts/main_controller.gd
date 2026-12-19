@@ -3,13 +3,17 @@ extends Node
 const Battle3DScript := preload("res://scripts/battle_3d_party.gd")
 const BattleSurvivalScript := preload("res://scripts/battle_survival.gd")
 const BattleDuelScript := preload("res://scripts/battle_duel.gd")
+const CharacterApiScript := preload("res://scripts/character_api_client.gd")
 
 var _ui: CanvasLayer
 var _screen_root: Control
 var _battle_holder: Node
+var _api_client: Node
 var _active_battle: Node = null
 var _active_node_id: String = ""
 var _portraits: Dictionary = {}
+var _api_catalog: Array = []
+var _api_status: String = "Нажми «Обновить каталог», чтобы загрузить список персонажей с сервера."
 
 
 func _ready() -> void:
@@ -20,6 +24,11 @@ func _ready() -> void:
 
 	_battle_holder = Node.new()
 	add_child(_battle_holder)
+
+	_api_client = CharacterApiScript.new()
+	add_child(_api_client)
+	_api_client.catalog_loaded.connect(_on_api_catalog_loaded)
+	_api_client.character_downloaded.connect(_on_api_char_downloaded)
 
 	_ui = CanvasLayer.new()
 	add_child(_ui)
@@ -222,8 +231,8 @@ func _show_characters_screen(from_title: bool) -> void:
 	grid.add_theme_constant_override("v_separation", 16)
 	vb.add_child(grid)
 
-	for slug in GameState.HERO_ORDER:
-		var spec: Dictionary = GameState.HERO_DB[slug]
+	for slug in GameState.hero_order:
+		var spec: Dictionary = GameState.hero_db[slug]
 		var unlocked := GameState.unlocked_heroes.find(slug) >= 0
 		var in_party := GameState.party.find(slug) >= 0
 		var card := Button.new()
@@ -259,8 +268,7 @@ func _show_characters_screen(from_title: bool) -> void:
 		port.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		port.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if _portraits.has(slug):
-			port.texture = _portraits[slug] as Texture2D
+		port.texture = GameState.load_portrait_texture(slug)
 		if not unlocked:
 			port.modulate = Color(0.12, 0.12, 0.16, 0.85)
 		chb.add_child(port)
@@ -298,12 +306,110 @@ func _show_characters_screen(from_title: bool) -> void:
 			bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cvb.add_child(bl)
 
-	var back := _mk_btn("Назад", Color(0.42, 0.26, 0.30), 280, 70, 26)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 18)
+	vb.add_child(foot)
+
+	var back := _mk_btn("Назад", Color(0.42, 0.26, 0.30), 260, 70, 26)
 	back.pressed.connect(func():
 		if from_title: _show_title_screen()
 		else: _show_world_map()
 	)
+	foot.add_child(back)
+
+	var b_api := _mk_btn("☁️ Скачать персонажей (API)", Color(0.20, 0.50, 0.78), 440, 70, 26)
+	b_api.pressed.connect(func(): _show_api_download_screen(from_title))
+	foot.add_child(b_api)
+
+
+func _show_api_download_screen(from_title: bool) -> void:
+	_clear_screen()
+	_make_bg("res://assets/backgrounds/party_bg_ruins_pano.png", 0.82)
+
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 80; vb.offset_top = 40; vb.offset_right = -80; vb.offset_bottom = -40
+	vb.add_theme_constant_override("separation", 18)
+	_screen_root.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "☁️ СЕРВЕР ПЕРСОНАЖЕЙ (API)"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 40)
+	hdr.add_theme_color_override("font_color", Color(0.55, 0.88, 1.0))
+	vb.add_child(hdr)
+
+	var url_row := HBoxContainer.new()
+	url_row.add_theme_constant_override("separation", 14)
+	vb.add_child(url_row)
+
+	var url_edit := LineEdit.new()
+	url_edit.text = String(GameState.settings.get("api_base_url", "http://192.168.0.176:8000"))
+	url_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	url_edit.custom_minimum_size = Vector2(0, 68)
+	url_edit.add_theme_font_size_override("font_size", 26)
+	url_row.add_child(url_edit)
+
+	var b_fetch := _mk_btn("🔄 Обновить каталог", Color(0.20, 0.54, 0.82), 320, 68, 24)
+	b_fetch.pressed.connect(func():
+		var u := url_edit.text.strip_edges()
+		GameState.settings["api_base_url"] = u
+		_api_status = "Подключение к %s/api/characters ..." % u
+		_api_client.fetch_catalog(u)
+		_show_api_download_screen(from_title)
+	)
+	url_row.add_child(b_fetch)
+
+	var st_lbl := Label.new()
+	st_lbl.text = _api_status
+	st_lbl.add_theme_font_size_override("font_size", 24)
+	st_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.56))
+	vb.add_child(st_lbl)
+
+	var list_vb := VBoxContainer.new()
+	list_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list_vb.add_theme_constant_override("separation", 14)
+	vb.add_child(list_vb)
+
+	for item in _api_catalog:
+		var cd: Dictionary = item
+		var slug: String = String(cd.get("slug", ""))
+		var installed := GameState.hero_db.has(slug)
+		var b := _mk_btn(
+			"%s (%s)  •  %s  —  %s" % [
+				String(cd.get("name", slug)), slug, String(cd.get("role", "")),
+				"✓ Скачано" if installed else "⬇ Скачать"
+			],
+			Color(0.18, 0.48, 0.34) if installed else Color(0.22, 0.36, 0.62), 1100, 78, 24
+		)
+		var c_cap: Dictionary = cd
+		b.pressed.connect(func():
+			_api_status = "Скачиваю персонажа %s ..." % String(c_cap.get("name", ""))
+			_api_client.download_character(String(GameState.settings.get("api_base_url", "")), c_cap)
+			_show_api_download_screen(from_title)
+		)
+		list_vb.add_child(b)
+
+	var back := _mk_btn("Назад к персонажам", Color(0.42, 0.26, 0.30), 340, 70, 26)
+	back.pressed.connect(func(): _show_characters_screen(from_title))
 	vb.add_child(back)
+
+
+func _on_api_catalog_loaded(ok: bool, characters: Array, error_msg: String) -> void:
+	if ok:
+		_api_catalog = characters
+		_api_status = "Загружено персонажей с сервера: %d" % characters.size()
+	else:
+		_api_status = error_msg
+	_show_api_download_screen(false)
+
+
+func _on_api_char_downloaded(ok: bool, slug: String, error_msg: String) -> void:
+	if ok:
+		_api_status = "✓ Персонаж «%s» скачан и добавлен в Кодекс!" % slug
+	else:
+		_api_status = "Ошибка загрузки: %s" % error_msg
+	_show_api_download_screen(false)
 
 
 # ============================================================================

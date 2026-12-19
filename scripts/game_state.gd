@@ -47,16 +47,89 @@ var weapon_levels: Dictionary = {}
 var hero_bond: Dictionary = {}
 var play_seconds: float = 0.0
 
+var hero_db: Dictionary = {}
+var hero_order: Array[String] = []
+var dlc_paths: Dictionary = {}
+
 var settings: Dictionary = {
 	"music_vol": 0.8,
 	"sfx_vol": 0.9,
 	"battle_speed": 1.0,
 	"auto_battle": false,
+	"api_base_url": "http://192.168.0.176:8000",
 }
 
 
 func _ready() -> void:
+	hero_db = HERO_DB.duplicate(true)
+	hero_order.clear()
+	for s in HERO_ORDER:
+		hero_order.append(String(s))
+	_load_cached_dlc_characters()
 	reset_new_game()
+
+
+func _load_cached_dlc_characters() -> void:
+	var base := "user://dlc_characters"
+	if not DirAccess.dir_exists_absolute(base):
+		return
+	var dir := DirAccess.open(base)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if dir.current_is_dir() and not name.begins_with("."):
+			var mpath := "%s/%s/manifest.json" % [base, name]
+			if FileAccess.file_exists(mpath):
+				var f := FileAccess.open(mpath, FileAccess.READ)
+				if f != null:
+					var parsed = JSON.parse_string(f.get_as_text())
+					f.close()
+					if typeof(parsed) == TYPE_DICTIONARY:
+						register_dlc_character(parsed as Dictionary, "%s/%s" % [base, name])
+		name = dir.get_next()
+	dir.list_dir_end()
+
+
+func register_dlc_character(meta: Dictionary, dir_path: String) -> void:
+	var slug: String = String(meta.get("slug", "")).strip_edges().to_lower()
+	if slug.is_empty():
+		return
+	var col_str: String = String(meta.get("color", "#66ccff"))
+	var spec := {
+		"slug": slug,
+		"name": String(meta.get("name", slug.capitalize())),
+		"role": String(meta.get("role", "DLC • Героиня")),
+		"weapon": String(meta.get("weapon", "Особое оружие")),
+		"foot_y": float(meta.get("foot_y", 190.0)),
+		"atb_rate": float(meta.get("atb_rate", 0.30)),
+		"atk_dur": float(meta.get("atk_dur", 0.60)),
+		"idle_fps": float(meta.get("idle_fps", 7.5)),
+		"spd": String(meta.get("spd", "Средн.")),
+		"atk": int(meta.get("atk", 40)),
+		"hp": int(meta.get("hp", 225)),
+		"color": Color.html(col_str) if col_str.begins_with("#") else Color(0.4, 0.8, 1.0),
+		"ult": String(meta.get("ult", "СУПЕРУДАР!")),
+		"unlock_hint": "Скачано с сервера (API)",
+	}
+	hero_db[slug] = spec
+	dlc_paths[slug] = dir_path
+	if hero_order.find(slug) < 0:
+		hero_order.append(slug)
+	if not hero_levels.has(slug): hero_levels[slug] = 1
+	if not weapon_levels.has(slug): weapon_levels[slug] = 1
+	if not hero_bond.has(slug): hero_bond[slug] = 1
+
+
+func load_portrait_texture(slug: String) -> Texture2D:
+	if dlc_paths.has(slug):
+		var p := "%s/portrait.png" % String(dlc_paths[slug])
+		if FileAccess.file_exists(p):
+			var img := Image.load_from_file(p)
+			if img != null:
+				return ImageTexture.create_from_image(img)
+	return load("res://assets/portraits/portrait_%s.png" % slug) as Texture2D
 
 
 func _process(delta: float) -> void:
@@ -85,7 +158,7 @@ func reset_new_game() -> void:
 
 
 func unlock_hero(slug: String) -> bool:
-	if not HERO_DB.has(slug):
+	if not hero_db.has(slug):
 		return false
 	if unlocked_heroes.find(slug) >= 0:
 		return false
@@ -113,14 +186,14 @@ func mark_node_completed(node_id: String) -> void:
 
 
 func get_hero_atk(slug: String) -> int:
-	var base: int = int(HERO_DB[slug]["atk"])
+	var base: int = int(hero_db[slug]["atk"])
 	var lv: int = int(hero_levels.get(slug, 1))
 	var wlv: int = int(weapon_levels.get(slug, 1))
 	return base + (lv - 1) * 5 + (wlv - 1) * 9
 
 
 func get_hero_hp(slug: String) -> int:
-	var base: int = int(HERO_DB[slug]["hp"])
+	var base: int = int(hero_db[slug]["hp"])
 	var lv: int = int(hero_levels.get(slug, 1))
 	var bond: int = int(hero_bond.get(slug, 1))
 	return base + (lv - 1) * 22 + (bond - 1) * 15
