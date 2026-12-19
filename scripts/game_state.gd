@@ -1,0 +1,223 @@
+extends Node
+
+const HERO_DB := {
+	"rin":     {"slug": "rin",     "name": "Рин",     "role": "Огонь • Маг AoE",   "weapon": "Посох Пламени",   "foot_y": 194.0, "atb_rate": 0.27, "atk_dur": 0.64, "idle_fps": 7.4, "spd": "Средн.", "atk": 38, "hp": 220, "color": Color(1.00, 0.42, 0.30), "ult": "БАГРОВЫЙ ВЗРЫВ!",     "unlock_hint": "Стартовая героиня"},
+	"akane":   {"slug": "akane",   "name": "Аканэ",   "role": "Огонь • Когти",     "weapon": "Лисьи Клинки",    "foot_y": 189.0, "atb_rate": 0.36, "atk_dur": 0.52, "idle_fps": 8.6, "spd": "Быстр.", "atk": 34, "hp": 210, "color": Color(1.00, 0.56, 0.22), "ult": "ПЫЛАЮЩИЙ КЛЫК!",     "unlock_hint": "Старый мост (Глава 1)"},
+	"hina":    {"slug": "hina",    "name": "Хина",    "role": "Ветер • Боец",      "weapon": "Перчатки Шторма", "foot_y": 191.0, "atb_rate": 0.42, "atk_dur": 0.46, "idle_fps": 9.2, "spd": "Быстр.", "atk": 31, "hp": 205, "color": Color(0.42, 0.92, 0.58), "ult": "ВИХРЬ ЛАДОНЕЙ!",     "unlock_hint": "Старый мост (Глава 1)"},
+	"vesper":  {"slug": "vesper",  "name": "Веспер",  "role": "Тьма • Проклятия",  "weapon": "Гримуар Бездны",  "foot_y": 187.0, "atb_rate": 0.20, "atk_dur": 0.74, "idle_fps": 6.4, "spd": "Тяжёл.", "atk": 46, "hp": 230, "color": Color(0.72, 0.36, 1.00), "ult": "ЗАТМЕНИЕ БЕЗДНЫ!",   "unlock_hint": "Заброшенные руины"},
+	"yuki":    {"slug": "yuki",    "name": "Юки",     "role": "Сакура • Лекарь",   "weapon": "Веер Сакуры",     "foot_y": 191.0, "atb_rate": 0.23, "atk_dur": 0.68, "idle_fps": 6.8, "spd": "Средн.", "atk": 28, "hp": 240, "color": Color(0.84, 0.62, 1.00), "ult": "БЛАГОСЛОВЕНИЕ САКУРЫ!", "unlock_hint": "Арена Оукхейвена"},
+	"aoi":     {"slug": "aoi",     "name": "Аой",     "role": "Вода • Маг",        "weapon": "Жезл Прилива",    "foot_y": 191.0, "atb_rate": 0.25, "atk_dur": 0.66, "idle_fps": 7.0, "spd": "Средн.", "atk": 40, "hp": 215, "color": Color(0.30, 0.76, 1.00), "ult": "ШТОРМ ПРИЛИВА!",     "unlock_hint": "Логово Стража (Босс)"},
+	"unicorn": {"slug": "unicorn", "name": "Юникорн", "role": "Свет • Поддержка",  "weapon": "Рог Звёзд",       "foot_y": 194.0, "atb_rate": 0.29, "atk_dur": 0.60, "idle_fps": 7.8, "spd": "Средн.", "atk": 32, "hp": 235, "color": Color(1.00, 0.90, 0.44), "ult": "ЗВЁЗДНОЕ СИЯНИЕ!",   "unlock_hint": "Логово Стража (Босс)"},
+	"kolobok": {"slug": "kolobok", "name": "Колобок", "role": "Земля • Танк",      "weapon": "Золотая Корочка", "foot_y": 134.0, "atb_rate": 0.18, "atk_dur": 0.78, "idle_fps": 6.0, "spd": "Тяжёл.", "atk": 36, "hp": 320, "color": Color(0.96, 0.74, 0.26), "ult": "ЗОЛОТОЙ ТАРАН!",     "unlock_hint": "Секретный приз Арены"},
+}
+
+const HERO_ORDER := ["rin", "akane", "hina", "vesper", "yuki", "aoi", "unicorn", "kolobok"]
+
+const CHAPTER1_NODES := [
+	{"id": "town_oak",   "name": "Оукхейвен",         "type": "town",     "pos": Vector2(0.14, 0.62), "requires": [],             "stage": 0, "desc": "Стартовый городок: Торговец, Кузница и Таверна."},
+	{"id": "forest_amb", "name": "Лесная тропа",      "type": "survival", "pos": Vector2(0.30, 0.42), "requires": [],             "stage": 1, "desc": "Засада монстров! Режим Выживания (фарм золота и руды)."},
+	{"id": "old_bridge", "name": "Старый мост",       "type": "story",    "pos": Vector2(0.47, 0.60), "requires": ["forest_amb"], "stage": 1, "desc": "Сюжетная встреча: к отряду присоединяются Аканэ и Хина!"},
+	{"id": "ruins_3d",   "name": "Древние руины",     "type": "party3d",  "pos": Vector2(0.64, 0.36), "requires": ["old_bridge"], "stage": 0, "desc": "Командный Псевдо-3D бой (3 героини). Награда: Веспер!"},
+	{"id": "arena_duel", "name": "Арена Чемпиона",    "type": "duel",     "pos": Vector2(0.76, 0.66), "requires": ["old_bridge"], "stage": 0, "desc": "Дуэль 1-на-1! Испытание силы выбранной героини. Награда: Юки и Колобок!"},
+	{"id": "dragon_boss","name": "Логово Стража",     "type": "boss3d",   "pos": Vector2(0.88, 0.38), "requires": ["ruins_3d"],   "stage": 2, "desc": "Босс Главы 1 (Командный 3D-бой). Награда: Аой и Юникорн!"},
+]
+
+const CHAPTER1_EDGES := [
+	["town_oak", "forest_amb"],
+	["forest_amb", "old_bridge"],
+	["old_bridge", "ruins_3d"],
+	["old_bridge", "arena_duel"],
+	["ruins_3d", "dragon_boss"],
+	["arena_duel", "dragon_boss"],
+]
+
+var gold: int = 180
+var ore: int = 4
+var crystal: int = 2
+var essence: int = 1
+var potions: int = 3
+
+var chapter: int = 1
+var current_node_id: String = "town_oak"
+var unlocked_heroes: Array[String] = ["rin"]
+var party: Array[String] = ["rin"]
+var completed_nodes: Array[String] = []
+var hero_levels: Dictionary = {}
+var weapon_levels: Dictionary = {}
+var hero_bond: Dictionary = {}
+var play_seconds: float = 0.0
+
+var settings: Dictionary = {
+	"music_vol": 0.8,
+	"sfx_vol": 0.9,
+	"battle_speed": 1.0,
+	"auto_battle": false,
+}
+
+
+func _ready() -> void:
+	reset_new_game()
+
+
+func _process(delta: float) -> void:
+	play_seconds += delta
+
+
+func reset_new_game() -> void:
+	gold = 180
+	ore = 4
+	crystal = 2
+	essence = 1
+	potions = 3
+	chapter = 1
+	current_node_id = "town_oak"
+	unlocked_heroes = ["rin"]
+	party = ["rin"]
+	completed_nodes = []
+	hero_levels = {}
+	weapon_levels = {}
+	hero_bond = {}
+	for slug in HERO_ORDER:
+		hero_levels[slug] = 1
+		weapon_levels[slug] = 1
+		hero_bond[slug] = 1
+	play_seconds = 0.0
+
+
+func unlock_hero(slug: String) -> bool:
+	if not HERO_DB.has(slug):
+		return false
+	if unlocked_heroes.find(slug) >= 0:
+		return false
+	unlocked_heroes.append(slug)
+	if party.size() < 3 and party.find(slug) < 0:
+		party.append(slug)
+	return true
+
+
+func is_node_unlocked(node_id: String) -> bool:
+	for n in CHAPTER1_NODES:
+		if String(n["id"]) == node_id:
+			var reqs: Array = n["requires"]
+			for r in reqs:
+				if completed_nodes.find(String(r)) < 0:
+					return false
+			return true
+	return false
+
+
+func mark_node_completed(node_id: String) -> void:
+	if completed_nodes.find(node_id) < 0:
+		completed_nodes.append(node_id)
+	save_to_slot(0) # Autosave after every milestone!
+
+
+func get_hero_atk(slug: String) -> int:
+	var base: int = int(HERO_DB[slug]["atk"])
+	var lv: int = int(hero_levels.get(slug, 1))
+	var wlv: int = int(weapon_levels.get(slug, 1))
+	return base + (lv - 1) * 5 + (wlv - 1) * 9
+
+
+func get_hero_hp(slug: String) -> int:
+	var base: int = int(HERO_DB[slug]["hp"])
+	var lv: int = int(hero_levels.get(slug, 1))
+	var bond: int = int(hero_bond.get(slug, 1))
+	return base + (lv - 1) * 22 + (bond - 1) * 15
+
+
+func save_to_slot(slot: int) -> bool:
+	var data := {
+		"slot": slot,
+		"timestamp": Time.get_datetime_string_from_system(false, true),
+		"unix": int(Time.get_unix_time_from_system()),
+		"gold": gold,
+		"ore": ore,
+		"crystal": crystal,
+		"essence": essence,
+		"potions": potions,
+		"chapter": chapter,
+		"current_node_id": current_node_id,
+		"unlocked_heroes": unlocked_heroes,
+		"party": party,
+		"completed_nodes": completed_nodes,
+		"hero_levels": hero_levels,
+		"weapon_levels": weapon_levels,
+		"hero_bond": hero_bond,
+		"play_seconds": play_seconds,
+		"settings": settings,
+	}
+	var f := FileAccess.open("user://save_%d.json" % slot, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data, "\t"))
+	f.close()
+	return true
+
+
+func load_from_slot(slot: int) -> bool:
+	var path := "user://save_%d.json" % slot
+	if not FileAccess.file_exists(path):
+		return false
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = parsed
+	gold = int(d.get("gold", 180))
+	ore = int(d.get("ore", 4))
+	crystal = int(d.get("crystal", 2))
+	essence = int(d.get("essence", 1))
+	potions = int(d.get("potions", 3))
+	chapter = int(d.get("chapter", 1))
+	current_node_id = String(d.get("current_node_id", "town_oak"))
+	unlocked_heroes.clear()
+	for s in d.get("unlocked_heroes", ["rin"]):
+		unlocked_heroes.append(String(s))
+	party.clear()
+	for s in d.get("party", ["rin"]):
+		party.append(String(s))
+	completed_nodes.clear()
+	for s in d.get("completed_nodes", []):
+		completed_nodes.append(String(s))
+	hero_levels = d.get("hero_levels", hero_levels)
+	weapon_levels = d.get("weapon_levels", weapon_levels)
+	hero_bond = d.get("hero_bond", hero_bond)
+	play_seconds = float(d.get("play_seconds", 0.0))
+	if typeof(d.get("settings")) == TYPE_DICTIONARY:
+		settings = d["settings"]
+	return true
+
+
+func get_slot_summary(slot: int) -> Dictionary:
+	var path := "user://save_%d.json" % slot
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	return parsed as Dictionary
+
+
+func get_latest_slot() -> int:
+	var best_slot := -1
+	var best_unix := -1
+	for s in range(0, 6):
+		var d := get_slot_summary(s)
+		if not d.is_empty():
+			var u: int = int(d.get("unix", 0))
+			if u > best_unix:
+				best_unix = u
+				best_slot = s
+	return best_slot
+
+
+func has_any_save() -> bool:
+	return get_latest_slot() >= 0
