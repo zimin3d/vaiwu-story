@@ -13,6 +13,7 @@ var _active_battle: Node = null
 var _active_node_id: String = ""
 var _selected_map_node_id: String = "village_oak"
 var _active_town_node: Dictionary = {}
+var _town_tod_idx: int = 1 # 0=Утро, 1=День, 2=Вечер, 3=Ночь
 var _portraits: Dictionary = {}
 var _api_catalog: Array = []
 var _api_status: String = "Нажми «Обновить каталог», чтобы загрузить список персонажей с сервера."
@@ -670,8 +671,16 @@ func _show_town_screen(tab: int = 0) -> void:
 	var town_name: String = String(_active_town_node.get("name", "Деревня Оукхейвен"))
 	var town_tier: int = int(_active_town_node.get("tier", 1))
 	var town_bg: String = String(_active_town_node.get("bg", "res://assets/ui/town_village_bg.png"))
+	if town_tier == 1:
+		var tod_bgs := [
+			"res://assets/ui/town_village_morning.png",
+			"res://assets/ui/town_village_bg.png",
+			"res://assets/ui/town_village_evening.png",
+			"res://assets/ui/town_village_night.png",
+		]
+		town_bg = String(tod_bgs[_town_tod_idx % tod_bgs.size()])
 	var max_wlv := GameState.get_town_max_weapon_lv(town_tier)
-	_make_bg(town_bg, 0.56)
+	_make_bg(town_bg, 0.36)
 
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -702,11 +711,20 @@ func _show_town_screen(tab: int = 0) -> void:
 	b_forge.pressed.connect(func(): _show_town_screen(1))
 	tabs.add_child(b_forge)
 
-	var b_tavern := _mk_btn("🔥 Костёр" if town_tier == 1 else "🍻 Таверна", Color(0.50, 0.28, 0.64) if tab == 2 else Color(0.18, 0.22, 0.34), 260, 70, 26)
+	var b_tavern := _mk_btn("🔥 Костёр" if town_tier == 1 else "🍻 Таверна", Color(0.50, 0.28, 0.64) if tab == 2 else Color(0.18, 0.22, 0.34), 240, 70, 25)
 	b_tavern.pressed.connect(func(): _show_town_screen(2))
 	tabs.add_child(b_tavern)
 
-	var b_back := _mk_btn("🗺 На карту", Color(0.32, 0.36, 0.56), 240, 70, 26)
+	if town_tier == 1:
+		var tod_names := ["🌅 Утро", "☀️ День", "🌇 Вечер", "🌙 Ночь"]
+		var b_tod := _mk_btn(String(tod_names[_town_tod_idx % tod_names.size()]), Color(0.28, 0.34, 0.54), 210, 70, 24)
+		b_tod.pressed.connect(func():
+			_town_tod_idx = (_town_tod_idx + 1) % 4
+			_show_town_screen(tab)
+		)
+		tabs.add_child(b_tod)
+
+	var b_back := _mk_btn("🗺 На карту", Color(0.32, 0.36, 0.56), 220, 70, 25)
 	b_back.pressed.connect(_show_world_map)
 	tabs.add_child(b_back)
 
