@@ -749,6 +749,7 @@ func _show_story_event() -> void:
 # ============================================================================
 func _start_party3d_battle(stage_idx: int, is_boss: bool) -> void:
 	_clear_screen()
+	_screen_root.visible = false
 	var b: Node3D = Battle3DScript.new()
 	b.setup(stage_idx, is_boss, GameState.party)
 	b.battle_finished.connect(_on_battle_finished)
@@ -778,6 +779,7 @@ func _on_battle_finished(victory: bool, rewards: Dictionary) -> void:
 	if is_instance_valid(_active_battle):
 		_active_battle.queue_free()
 	_active_battle = null
+	_screen_root.visible = true
 
 	if victory:
 		GameState.gold += int(rewards.get("gold", 0))
