@@ -102,6 +102,9 @@ func _test_required_assets_exist() -> void:
 	var required := [
 		"res://assets/ui/world_map_bg.png",
 		"res://assets/ui/town_village_bg.png",
+		"res://assets/ui/town_village_morning.png",
+		"res://assets/ui/town_village_evening.png",
+		"res://assets/ui/town_village_night.png",
 		"res://assets/ui/town_city_bg.png",
 		"res://assets/map_nodes/node_village.png",
 		"res://assets/map_nodes/node_forest.png",
