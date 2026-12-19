@@ -14,21 +14,25 @@ const HERO_DB := {
 const HERO_ORDER := ["rin", "akane", "hina", "vesper", "yuki", "aoi", "unicorn", "kolobok"]
 
 const CHAPTER1_NODES := [
-	{"id": "town_oak",   "name": "Оукхейвен",         "type": "town",     "pos": Vector2(0.14, 0.62), "requires": [],             "stage": 0, "desc": "Стартовый городок: Торговец, Кузница и Таверна."},
-	{"id": "forest_amb", "name": "Лесная тропа",      "type": "survival", "pos": Vector2(0.30, 0.42), "requires": [],             "stage": 1, "desc": "Засада монстров! Режим Выживания (фарм золота и руды)."},
-	{"id": "old_bridge", "name": "Старый мост",       "type": "story",    "pos": Vector2(0.47, 0.60), "requires": ["forest_amb"], "stage": 1, "desc": "Сюжетная встреча: к отряду присоединяются Аканэ и Хина!"},
-	{"id": "ruins_3d",   "name": "Древние руины",     "type": "party3d",  "pos": Vector2(0.64, 0.36), "requires": ["old_bridge"], "stage": 0, "desc": "Командный Псевдо-3D бой (3 героини). Награда: Веспер!"},
-	{"id": "arena_duel", "name": "Арена Чемпиона",    "type": "duel",     "pos": Vector2(0.76, 0.66), "requires": ["old_bridge"], "stage": 0, "desc": "Дуэль 1-на-1! Испытание силы выбранной героини. Награда: Юки и Колобок!"},
-	{"id": "dragon_boss","name": "Логово Стража",     "type": "boss3d",   "pos": Vector2(0.88, 0.38), "requires": ["ruins_3d"],   "stage": 2, "desc": "Босс Главы 1 (Командный 3D-бой). Награда: Аой и Юникорн!"},
+	{"id": "village_oak",     "name": "Деревня Оукхейвен", "type": "town",     "tier": 1, "icon": "res://assets/map_nodes/node_village.png", "bg": "res://assets/ui/town_village_bg.png", "size": 116, "pos": Vector2(0.11, 0.64), "requires": [],              "stage": 0, "desc": "Маленькая стартовая деревня: сельская лавка, простая кузница (до +2) и костёр."},
+	{"id": "forest_amb",      "name": "Лесная тропа",      "type": "survival", "tier": 0, "icon": "res://assets/map_nodes/node_forest.png",  "bg": "res://assets/backgrounds/party_bg_forest_pano.png", "size": 118, "pos": Vector2(0.26, 0.40), "requires": [],              "stage": 1, "desc": "Засада монстров в чаще! Режим Выживания (фарм золота и руды)."},
+	{"id": "old_bridge",      "name": "Старый мост",       "type": "story",    "tier": 0, "icon": "res://assets/map_nodes/node_bridge.png",  "bg": "res://assets/backgrounds/party_bg_forest_pano.png", "size": 118, "pos": Vector2(0.41, 0.62), "requires": ["forest_amb"],  "stage": 1, "desc": "Сюжетная встреча у переправы: к отряду присоединяются Аканэ и Хина!"},
+	{"id": "town_valden",     "name": "Город Валден",      "type": "town",     "tier": 2, "icon": "res://assets/map_nodes/node_town.png",    "bg": "res://assets/ui/town_city_bg.png",    "size": 138, "pos": Vector2(0.55, 0.42), "requires": ["old_bridge"],  "stage": 0, "desc": "Укреплённый торговый город: расширенная лавка, мастерская кузница (до +5) и таверна."},
+	{"id": "ruins_3d",        "name": "Древние руины",     "type": "party3d",  "tier": 0, "icon": "res://assets/map_nodes/node_ruins.png",   "bg": "res://assets/backgrounds/party_bg_ruins_pano.png",  "size": 124, "pos": Vector2(0.69, 0.25), "requires": ["old_bridge"],  "stage": 0, "desc": "Командный Псевдо-3D бой (3 героини). Награда: Веспер!"},
+	{"id": "arena_duel",      "name": "Арена Валдена",     "type": "duel",     "tier": 0, "icon": "res://assets/map_nodes/node_arena.png",   "bg": "res://assets/backgrounds/party_bg_ruins_pano.png",  "size": 126, "pos": Vector2(0.70, 0.70), "requires": ["old_bridge"],  "stage": 0, "desc": "Дуэль 1-на-1 против Чемпиона! Награда: Юки и Колобок!"},
+	{"id": "dragon_boss",     "name": "Логово Стража",     "type": "boss3d",   "tier": 0, "icon": "res://assets/map_nodes/node_boss.png",    "bg": "res://assets/backgrounds/party_bg_dragon_pano.png", "size": 134, "pos": Vector2(0.84, 0.36), "requires": ["ruins_3d"],    "stage": 2, "desc": "Босс Главы 1 (Командный 3D-бой). Награда: Аой, Юникорн и путь в Столицу!"},
+	{"id": "citadel_solaris", "name": "Столица Соларис",   "type": "town",     "tier": 3, "icon": "res://assets/map_nodes/node_citadel.png", "bg": "res://assets/ui/town_city_bg.png",    "size": 156, "pos": Vector2(0.91, 0.66), "requires": ["dragon_boss"], "stage": 0, "desc": "Величественная столица королевства: королевская кузница (до +10) и врата Главы 2!"},
 ]
 
 const CHAPTER1_EDGES := [
-	["town_oak", "forest_amb"],
+	["village_oak", "forest_amb"],
 	["forest_amb", "old_bridge"],
-	["old_bridge", "ruins_3d"],
-	["old_bridge", "arena_duel"],
+	["old_bridge", "town_valden"],
+	["town_valden", "ruins_3d"],
+	["town_valden", "arena_duel"],
 	["ruins_3d", "dragon_boss"],
 	["arena_duel", "dragon_boss"],
+	["dragon_boss", "citadel_solaris"],
 ]
 
 var gold: int = 180
@@ -38,7 +42,7 @@ var essence: int = 1
 var potions: int = 3
 
 var chapter: int = 1
-var current_node_id: String = "town_oak"
+var current_node_id: String = "village_oak"
 var unlocked_heroes: Array[String] = ["rin"]
 var party: Array[String] = ["rin"]
 var completed_nodes: Array[String] = []
@@ -143,7 +147,7 @@ func reset_new_game() -> void:
 	essence = 1
 	potions = 3
 	chapter = 1
-	current_node_id = "town_oak"
+	current_node_id = "village_oak"
 	unlocked_heroes = ["rin"]
 	party = ["rin"]
 	completed_nodes = []
@@ -177,6 +181,21 @@ func is_node_unlocked(node_id: String) -> bool:
 					return false
 			return true
 	return false
+
+
+func get_node_by_id(node_id: String) -> Dictionary:
+	for n in CHAPTER1_NODES:
+		if String(n["id"]) == node_id:
+			return n
+	return {}
+
+
+func get_town_max_weapon_lv(tier: int) -> int:
+	if tier <= 1:
+		return 2
+	if tier == 2:
+		return 5
+	return 10
 
 
 func mark_node_completed(node_id: String) -> void:
@@ -240,19 +259,27 @@ func load_from_slot(slot: int) -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return false
 	var d: Dictionary = parsed
-	gold = int(d.get("gold", 180))
-	ore = int(d.get("ore", 4))
-	crystal = int(d.get("crystal", 2))
-	essence = int(d.get("essence", 1))
-	potions = int(d.get("potions", 3))
-	chapter = int(d.get("chapter", 1))
-	current_node_id = String(d.get("current_node_id", "town_oak"))
+	gold = maxi(0, int(d.get("gold", 180)))
+	ore = maxi(0, int(d.get("ore", 4)))
+	crystal = maxi(0, int(d.get("crystal", 2)))
+	essence = maxi(0, int(d.get("essence", 1)))
+	potions = maxi(0, int(d.get("potions", 3)))
+	chapter = maxi(1, int(d.get("chapter", 1)))
+	current_node_id = String(d.get("current_node_id", "village_oak"))
 	unlocked_heroes.clear()
 	for s in d.get("unlocked_heroes", ["rin"]):
-		unlocked_heroes.append(String(s))
+		var hs := String(s)
+		if hero_db.has(hs) and unlocked_heroes.find(hs) < 0:
+			unlocked_heroes.append(hs)
+	if unlocked_heroes.is_empty():
+		unlocked_heroes.append("rin")
 	party.clear()
 	for s in d.get("party", ["rin"]):
-		party.append(String(s))
+		var ps := String(s)
+		if hero_db.has(ps) and party.find(ps) < 0 and party.size() < 3:
+			party.append(ps)
+	if party.is_empty():
+		party.append(unlocked_heroes[0])
 	completed_nodes.clear()
 	for s in d.get("completed_nodes", []):
 		completed_nodes.append(String(s))
