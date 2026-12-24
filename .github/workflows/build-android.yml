@@ -2,8 +2,10 @@ name: Build Vaiwu Story APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'feat/*', 'fix/*' ]
     tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -43,9 +45,10 @@ jobs:
           keystore/debug_password="android"
           EOF
 
-      - name: Import project, run headless unit tests, and export APK
+      - name: Import project, run static & headless unit tests, and export APK
         run: |
           mkdir -p build
+          python3 scripts/check_project.py
           godot --headless --import --quit
           godot --headless --check-only --script "res://scripts/game_state.gd"
           godot --headless --check-only --script "res://scripts/character_api_client.gd"
