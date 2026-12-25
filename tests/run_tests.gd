@@ -32,11 +32,23 @@ func _test_guild_quests_xp_and_road_trip() -> void:
 	var gs: Node = GameStateScript.new()
 	gs._ready()
 	_assert(gs.party_level == 1 and gs.party_xp == 0, "New game starts at Level 1 with 0 XP")
+	_assert(gs.get_party_rank() == "F" and gs.get_hero_rank("rin") == "F", "New game starts at Rank F for party and Rin")
+
+	# Verify all 7 ranks F, E, D, C, B, A, S exist in GUILD_QUESTS
+	var seen_ranks := {}
+	for q in gs.GUILD_QUESTS:
+		seen_ranks[String(q["rank"])] = true
+	for r in ["F", "E", "D", "C", "B", "A", "S"]:
+		_assert(seen_ranks.has(r), "Guild has at least one quest of Rank %s" % r)
+
 	_assert(gs.get_quests_for_city("village_oak").size() >= 4, "Starter village Guild offers 4+ quests")
 	_assert(not gs.can_travel_from("village_oak"), "Cannot travel to Valden at Level 1")
 
 	var lv_ups: int = gs.add_xp(240)
-	_assert(lv_ups >= 2 and gs.party_level >= 3, "Gaining XP levels up party to Level 3+")
+	_assert(lv_ups >= 2 and gs.party_level >= 3 and gs.get_party_rank() == "D", "Gaining XP raises party to Level 3 / Rank D")
+	gs.party_level = 7
+	_assert(gs.get_party_rank() == "S" and gs.get_hero_rank("rin") == "S", "Max progression reaches Rank S")
+	gs.party_level = 3
 	_assert(gs.can_travel_from("village_oak"), "Caravan to Trade City Valden unlocks at Level 3")
 
 	gs.unlock_city("town_valden")
