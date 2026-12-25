@@ -35,6 +35,23 @@ const CHAPTER1_EDGES := [
 	["dragon_boss", "citadel_solaris"],
 ]
 
+const GUILD_QUESTS := [
+	# Деревня Оукхейвен (tier 1) — качаемся с Ур. 1 до Ур. 3
+	{"id": "q_forest_patrol", "city": "village_oak", "rank": "F", "min_lv": 1, "title": "Зачистка лесной опушки", "type": "survival", "stage": 1, "xp": 65,  "gold": 85,  "ore": 2, "crystal": 0, "unlock": [],                  "repeatable": true,  "desc": "Выживание: отбейся от слаймов у опушки. Отлично подходит для фарма опыта и руды!"},
+	{"id": "q_old_bridge",    "city": "village_oak", "rank": "F", "min_lv": 1, "title": "Помощь у Старого моста", "type": "story",    "stage": 1, "xp": 90,  "gold": 100, "ore": 1, "crystal": 0, "unlock": ["akane", "hina"],   "repeatable": false, "desc": "Сюжетный заказ: встреть разведчиц Аканэ и Хину и прими их в отряд!"},
+	{"id": "q_ruins_clear",   "city": "village_oak", "rank": "E", "min_lv": 2, "title": "Разведка Древних руин",  "type": "party3d",  "stage": 0, "xp": 130, "gold": 145, "ore": 3, "crystal": 1, "unlock": ["vesper"],          "repeatable": true,  "desc": "Командный 3D-бой: зачисти руины от стражей. Первый раз открывает Веспер!"},
+	{"id": "q_village_duel",  "city": "village_oak", "rank": "E", "min_lv": 2, "title": "Испытание старосты",     "type": "duel",     "stage": 0, "xp": 110, "gold": 135, "ore": 2, "crystal": 1, "unlock": ["yuki", "kolobok"], "repeatable": true,  "desc": "Дуэль 1-на-1: проверь силу своего лидера. Первый раз открывает Юки и Колобка!"},
+	# Город Валден (tier 2) — качаемся с Ур. 3 до Ур. 6
+	{"id": "q_valden_horde",  "city": "town_valden", "rank": "D", "min_lv": 3, "title": "Оборона северных врат",  "type": "survival", "stage": 1, "xp": 140, "gold": 180, "ore": 4, "crystal": 2, "unlock": [],                  "repeatable": true,  "desc": "Выживание: сдержи натиск ночной орды у стен Валдена."},
+	{"id": "q_valden_arena",  "city": "town_valden", "rank": "D", "min_lv": 3, "title": "Турнир Арены Валдена",   "type": "duel",     "stage": 0, "xp": 165, "gold": 210, "ore": 3, "crystal": 2, "unlock": ["aoi"],             "repeatable": true,  "desc": "Дуэль 1-на-1 против чемпиона Валдена. Первый раз открывает Аой!"},
+	{"id": "q_valden_dragon", "city": "town_valden", "rank": "C", "min_lv": 4, "title": "Штурм Логова Стража",    "type": "boss3d",   "stage": 2, "xp": 260, "gold": 320, "ore": 5, "crystal": 4, "unlock": ["unicorn"],         "repeatable": true,  "desc": "Командный 3D-бой с боссом! Первый раз открывает Юникорн!"},
+]
+
+const ROAD_TRIPS := {
+	"village_oak": {"target": "town_valden",     "target_name": "Город Валден",    "req_lv": 3, "stage": 0, "event_title": "Сломанная телега на тракте", "event_text": "По дороге в Валден вы встречаете торговца со сломанным колесом. В лесу уже слышен вой монстров..."},
+	"town_valden": {"target": "citadel_solaris", "target_name": "Столица Соларис", "req_lv": 5, "stage": 2, "event_title": "Королевский пост у перевала", "event_text": "Перед перевалом к Столице Соларис дорогу преградили обломки и отряд стражей огня!"},
+}
+
 var gold: int = 180
 var ore: int = 4
 var crystal: int = 2
@@ -42,7 +59,11 @@ var essence: int = 1
 var potions: int = 3
 
 var chapter: int = 1
+var party_level: int = 1
+var party_xp: int = 0
 var current_node_id: String = "village_oak"
+var unlocked_cities: Array[String] = ["village_oak"]
+var completed_quests: Array[String] = []
 var unlocked_heroes: Array[String] = ["rin"]
 var party: Array[String] = ["rin"]
 var completed_nodes: Array[String] = []
@@ -147,7 +168,11 @@ func reset_new_game() -> void:
 	essence = 1
 	potions = 3
 	chapter = 1
+	party_level = 1
+	party_xp = 0
 	current_node_id = "village_oak"
+	unlocked_cities = ["village_oak"]
+	completed_quests = []
 	unlocked_heroes = ["rin"]
 	party = ["rin"]
 	completed_nodes = []
@@ -204,16 +229,63 @@ func mark_node_completed(node_id: String) -> void:
 	save_to_slot(0) # Autosave after every milestone!
 
 
+func xp_for_next_level() -> int:
+	return 80 + (party_level - 1) * 60
+
+
+func add_xp(amount: int) -> int:
+	var gained_levels := 0
+	party_xp += maxi(0, amount)
+	while party_xp >= xp_for_next_level():
+		party_xp -= xp_for_next_level()
+		party_level += 1
+		gained_levels += 1
+		for s in hero_order:
+			hero_levels[s] = maxi(int(hero_levels.get(s, 1)), party_level)
+	return gained_levels
+
+
+func can_travel_from(city_id: String) -> bool:
+	if not ROAD_TRIPS.has(city_id):
+		return false
+	var trip: Dictionary = ROAD_TRIPS[city_id]
+	return party_level >= int(trip["req_lv"])
+
+
+func unlock_city(city_id: String) -> void:
+	if unlocked_cities.find(city_id) < 0:
+		unlocked_cities.append(city_id)
+	if city_id == "town_valden":
+		mark_node_completed("forest_amb")
+		mark_node_completed("old_bridge")
+	elif city_id == "citadel_solaris":
+		mark_node_completed("ruins_3d")
+		mark_node_completed("dragon_boss")
+
+
+func get_quests_for_city(city_id: String) -> Array:
+	var res: Array = []
+	for q in GUILD_QUESTS:
+		if String(q["city"]) == city_id:
+			res.append(q)
+	return res
+
+
+func mark_quest_completed(quest_id: String) -> void:
+	if completed_quests.find(quest_id) < 0:
+		completed_quests.append(quest_id)
+
+
 func get_hero_atk(slug: String) -> int:
 	var base: int = int(hero_db[slug]["atk"])
-	var lv: int = int(hero_levels.get(slug, 1))
+	var lv: int = maxi(int(hero_levels.get(slug, 1)), party_level)
 	var wlv: int = int(weapon_levels.get(slug, 1))
 	return base + (lv - 1) * 5 + (wlv - 1) * 9
 
 
 func get_hero_hp(slug: String) -> int:
 	var base: int = int(hero_db[slug]["hp"])
-	var lv: int = int(hero_levels.get(slug, 1))
+	var lv: int = maxi(int(hero_levels.get(slug, 1)), party_level)
 	var bond: int = int(hero_bond.get(slug, 1))
 	return base + (lv - 1) * 22 + (bond - 1) * 15
 
@@ -229,7 +301,11 @@ func save_to_slot(slot: int) -> bool:
 		"essence": essence,
 		"potions": potions,
 		"chapter": chapter,
+		"party_level": party_level,
+		"party_xp": party_xp,
 		"current_node_id": current_node_id,
+		"unlocked_cities": unlocked_cities,
+		"completed_quests": completed_quests,
 		"unlocked_heroes": unlocked_heroes,
 		"party": party,
 		"completed_nodes": completed_nodes,
@@ -265,7 +341,19 @@ func load_from_slot(slot: int) -> bool:
 	essence = maxi(0, int(d.get("essence", 1)))
 	potions = maxi(0, int(d.get("potions", 3)))
 	chapter = maxi(1, int(d.get("chapter", 1)))
+	party_level = maxi(1, int(d.get("party_level", 1)))
+	party_xp = maxi(0, int(d.get("party_xp", 0)))
 	current_node_id = String(d.get("current_node_id", "village_oak"))
+	unlocked_cities.clear()
+	for c in d.get("unlocked_cities", ["village_oak"]):
+		var cs := String(c)
+		if unlocked_cities.find(cs) < 0:
+			unlocked_cities.append(cs)
+	if unlocked_cities.is_empty():
+		unlocked_cities.append("village_oak")
+	completed_quests.clear()
+	for q in d.get("completed_quests", []):
+		completed_quests.append(String(q))
 	unlocked_heroes.clear()
 	for s in d.get("unlocked_heroes", ["rin"]):
 		var hs := String(s)
