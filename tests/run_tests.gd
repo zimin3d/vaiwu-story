@@ -158,6 +158,20 @@ func _test_required_assets_exist() -> void:
 		"res://assets/floors/floor_ruins.png",
 		"res://assets/floors/floor_forest.png",
 		"res://assets/floors/floor_dragon.png",
+		"res://assets/floors/floor_goblin_camp.png",
+		"res://assets/floors/floor_spider_ravine.png",
+		"res://assets/floors/floor_crypt.png",
+		"res://assets/floors/floor_swamp.png",
+		"res://assets/sprites/monster_goblin_side.png",
+		"res://assets/sprites/monster_spider_side.png",
+		"res://assets/sprites/monster_wolf_side.png",
+		"res://assets/sprites/monster_skeleton_side.png",
+		"res://assets/sprites/monster_orc_side.png",
+		"res://assets/sprites/monster_wyvern_side.png",
+		"res://assets/portraits/portrait_mila.png",
+		"res://assets/portraits/portrait_tara.png",
+		"res://assets/portraits/portrait_clover.png",
+		"res://assets/portraits/portrait_rika.png",
 	]
 	for p in required:
 		_assert(FileAccess.file_exists(p), "Asset exists: %s" % p)

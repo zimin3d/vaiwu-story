@@ -229,12 +229,17 @@ func _show_characters_screen(from_title: bool) -> void:
 	hdr.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
 	vb.add_child(hdr)
 
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+
 	var grid := GridContainer.new()
 	grid.columns = 4
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 16)
-	vb.add_child(grid)
+	scroll.add_child(grid)
 
 	for slug in GameState.hero_order:
 		var spec: Dictionary = GameState.hero_db[slug]
@@ -242,7 +247,7 @@ func _show_characters_screen(from_title: bool) -> void:
 		var in_party := GameState.party.find(slug) >= 0
 		var card := Button.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(0, 210)
 		var sb := StyleBoxFlat.new()
 		sb.set_corner_radius_all(16)
 		sb.border_width_left = 3; sb.border_width_right = 3; sb.border_width_top = 3; sb.border_width_bottom = 3
