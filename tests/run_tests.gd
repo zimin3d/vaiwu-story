@@ -2,6 +2,7 @@ extends SceneTree
 
 const GameStateScript := preload("res://scripts/game_state.gd")
 const ApiClientScript := preload("res://scripts/character_api_client.gd")
+const HeroSkeleton2DScript := preload("res://scripts/hero_skeleton_2d.gd")
 
 var _passed := 0
 var _failed := 0
@@ -23,6 +24,7 @@ func _init() -> void:
 	_test_town_tiers_and_economy()
 	_test_save_and_load_roundtrip()
 	_test_api_security_validation()
+	_test_hero_skeleton_2d()
 	_test_required_assets_exist()
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -172,6 +174,32 @@ func _test_required_assets_exist() -> void:
 		"res://assets/portraits/portrait_tara.png",
 		"res://assets/portraits/portrait_clover.png",
 		"res://assets/portraits/portrait_rika.png",
+		"res://assets/skeleton/rin/head.png",
+		"res://assets/skeleton/rin/torso.png",
+		"res://assets/skeleton/rin/skirt.png",
+		"res://assets/skeleton/rin/front_arm.png",
+		"res://assets/skeleton/rin/back_arm.png",
+		"res://assets/skeleton/rin/front_leg.png",
+		"res://assets/skeleton/rin/back_leg.png",
+		"res://assets/skeleton/rin/staff.png",
+		"res://assets/skeleton/rin/flame_fx.png",
 	]
 	for p in required:
 		_assert(FileAccess.file_exists(p), "Asset exists: %s" % p)
+
+
+func _test_hero_skeleton_2d() -> void:
+	_assert(HeroSkeleton2DScript.has_rig("rin"), "HeroSkeleton2D reports rig available for Rin")
+	_assert(not HeroSkeleton2DScript.has_rig("nonexistent"), "HeroSkeleton2D returns false for unknown hero")
+	var rig: Node2D = HeroSkeleton2DScript.new()
+	rig.setup("rin")
+	_assert(rig.skeleton is Skeleton2D, "HeroSkeleton2D creates a real Skeleton2D node")
+	_assert(rig.get_bone_count() == 10, "Rin Skeleton2D has 10 Bone2D joints (Pelvis..StaffTip)")
+	var anims: PackedStringArray = rig.get_animation_names()
+	for req in ["idle", "attack", "hit", "ult"]:
+		_assert(anims.has(req), "Rin Skeleton2D has '%s' animation" % req)
+	rig.play_anim("attack")
+	_assert(rig.anim_player.current_animation == "attack", "play_anim('attack') activates attack clip")
+	rig.play_anim("ult")
+	_assert(rig.anim_player.current_animation == "ult", "play_anim('ult') activates ult clip")
+	rig.free()

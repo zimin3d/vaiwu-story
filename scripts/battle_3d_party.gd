@@ -2,6 +2,8 @@ extends Node3D
 
 signal battle_finished(victory: bool, rewards: Dictionary)
 
+const HeroSkeleton2DScript := preload("res://scripts/hero_skeleton_2d.gd")
+
 const STAGES := [
 	{"name": "Древние руины",   "bg": "res://assets/backgrounds/party_bg_ruins_pano.png",         "floor": "res://assets/floors/floor_ruins.png",         "part_col": Color(0.55, 0.95, 1.00, 0.85), "enemies": ["slime", "golem", "bat"]},
 	{"name": "Тёмный лес",      "bg": "res://assets/backgrounds/party_bg_forest_pano.png",        "floor": "res://assets/floors/floor_forest.png",        "part_col": Color(1.00, 0.95, 0.58, 0.85), "enemies": ["slime", "wolf", "bat"]},
@@ -290,7 +292,21 @@ func _spawn_heroes() -> void:
 		root.add_child(sh)
 
 		var spr := Sprite3D.new()
-		if idle_frames.size() > 0: spr.texture = idle_frames[0]
+		var rig: Node2D = null
+		var rig_vp: SubViewport = null
+		if HeroSkeleton2DScript.has_rig(slug):
+			rig_vp = SubViewport.new()
+			rig_vp.size = Vector2i(448, 448)
+			rig_vp.transparent_bg = true
+			rig_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			rig = HeroSkeleton2DScript.new()
+			rig.setup(slug)
+			rig_vp.add_child(rig)
+			root.add_child(rig_vp)
+			spr.texture = rig_vp.get_texture()
+			sh.texture = rig_vp.get_texture()
+		elif idle_frames.size() > 0:
+			spr.texture = idle_frames[0]
 		spr.pixel_size = 0.0068; spr.centered = true; spr.offset = Vector2(0, foot_y)
 		spr.shaded = false; spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		root.add_child(spr)
@@ -302,6 +318,7 @@ func _spawn_heroes() -> void:
 			"atk_power": float(GameState.get_hero_atk(slug)),
 			"atb_rate": float(spec["atb_rate"]), "atk_dur": float(spec["atk_dur"]), "idle_fps": float(spec["idle_fps"]),
 			"idle": idle_frames, "attack": atk_frames, "root": root, "sprite": spr, "shadow": sh, "base_pos": base_pos,
+			"rig": rig, "rig_vp": rig_vp,
 			"hp": max_hp, "max_hp": max_hp, "atb": 0.25 + i * 0.26, "super": 50.0 + i * 20.0,
 			"s1_cd": 0.0, "s2_cd": 0.0, "atk_timer": 0.0, "hit_flash": 0.0,
 		})
@@ -561,6 +578,8 @@ func _trigger_action(hero_idx: int, kind: int) -> void:
 
 	h["atk_timer"] = float(h["atk_dur"])
 	h["atb"] = 0.0
+	if h.get("rig") != null:
+		h["rig"].play_anim("ult" if kind == 3 else "attack")
 	if kind == 1: h["s1_cd"] = 6.0
 	if kind == 2: h["s2_cd"] = 10.0
 	if kind == 3:
@@ -686,14 +705,19 @@ func _process(delta: float) -> void:
 		elif float(h["atk_timer"]) > 0.0:
 			h["atk_timer"] = maxf(0.0, float(h["atk_timer"]) - dt)
 			var p: float = 1.0 - (float(h["atk_timer"]) / float(h["atk_dur"]))
-			var atk: Array = h["attack"]
-			if atk.size() > 0: spr.texture = atk[clampi(int(p * atk.size()), 0, atk.size() - 1)]
+			if h.get("rig") == null:
+				var atk: Array = h["attack"]
+				if atk.size() > 0: spr.texture = atk[clampi(int(p * atk.size()), 0, atk.size() - 1)]
 			root.position = (h["base_pos"] as Vector3) + Vector3(-sin(p * PI) * 1.4, 0.0, 0.0)
 		else:
-			var idle: Array = h["idle"]
-			if idle.size() > 0: spr.texture = idle[(int(_elapsed * float(h["idle_fps"])) + i * 2) % idle.size()]
+			if h.get("rig") == null:
+				var idle: Array = h["idle"]
+				if idle.size() > 0: spr.texture = idle[(int(_elapsed * float(h["idle_fps"])) + i * 2) % idle.size()]
+			else:
+				h["rig"].play_anim("idle")
 			root.position = h["base_pos"] as Vector3
-		(h["shadow"] as Sprite3D).texture = spr.texture
+		if h.get("rig") == null:
+			(h["shadow"] as Sprite3D).texture = spr.texture
 
 		if _auto_battle and float(h["atb"]) >= 1.0 and float(h["atk_timer"]) <= 0.0:
 			_active_hero_idx = i
@@ -712,6 +736,8 @@ func _process(delta: float) -> void:
 			var edmg := randi_range(16, 26)
 			v["hp"] = maxf(15.0, float(v["hp"]) - float(edmg))
 			v["hit_flash"] = 0.18
+			if v.get("rig") != null and float(v["atk_timer"]) <= 0.0:
+				v["rig"].play_anim("hit")
 			_spawn_float_text((v["base_pos"] as Vector3) + Vector3(0, 2.3, 0), "-%d" % edmg, Color(1.0, 0.35, 0.35))
 		if float(e["hit_flash"]) > 0.0:
 			e["hit_flash"] = float(e["hit_flash"]) - delta
