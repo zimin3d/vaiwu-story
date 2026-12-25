@@ -13,6 +13,8 @@ var _active_battle: Node = null
 var _active_node_id: String = ""
 var _selected_map_node_id: String = "village_oak"
 var _active_town_node: Dictionary = {}
+var _active_quest: Dictionary = {}
+var _road_trip_target: String = ""
 var _town_tod_idx: int = 1 # 0=Утро, 1=День, 2=Вечер, 3=Ночь
 var _portraits: Dictionary = {}
 var _api_catalog: Array = []
@@ -122,7 +124,7 @@ func _show_title_screen() -> void:
 	btn_new.pressed.connect(func():
 		GameState.reset_new_game()
 		GameState.save_to_slot(0)
-		_show_world_map()
+		_open_current_city()
 	)
 	left.add_child(btn_new)
 
@@ -131,7 +133,7 @@ func _show_title_screen() -> void:
 	btn_cont.pressed.connect(func():
 		var latest := GameState.get_latest_slot()
 		if latest >= 0 and GameState.load_from_slot(latest):
-			_show_world_map()
+			_open_current_city()
 	)
 	left.add_child(btn_cont)
 
@@ -664,10 +666,20 @@ func _enter_map_node(n: Dictionary) -> void:
 # ============================================================================
 # 6. ГОРОДА И ДЕРЕВНИ (ПРОГРЕССИЯ: ДЕРЕВНЯ -> ГОРОД ВАЛДЕН -> СТОЛИЦА СОЛАРИС)
 # ============================================================================
+func _open_current_city() -> void:
+	var cid: String = GameState.unlocked_cities[GameState.unlocked_cities.size() - 1] if not GameState.unlocked_cities.is_empty() else "village_oak"
+	var node := GameState.get_node_by_id(cid)
+	if node.is_empty():
+		node = GameState.get_node_by_id("village_oak")
+	_active_town_node = node
+	_show_town_screen(0)
+
+
 func _show_town_screen(tab: int = 0) -> void:
 	_clear_screen()
 	if _active_town_node.is_empty():
 		_active_town_node = GameState.get_node_by_id("village_oak")
+	var town_id: String = String(_active_town_node.get("id", "village_oak"))
 	var town_name: String = String(_active_town_node.get("name", "Деревня Оукхейвен"))
 	var town_tier: int = int(_active_town_node.get("tier", 1))
 	var town_bg: String = String(_active_town_node.get("bg", "res://assets/ui/town_village_bg.png"))
@@ -680,61 +692,133 @@ func _show_town_screen(tab: int = 0) -> void:
 		]
 		town_bg = String(tod_bgs[_town_tod_idx % tod_bgs.size()])
 	var max_wlv := GameState.get_town_max_weapon_lv(town_tier)
-	_make_bg(town_bg, 0.36)
+	_make_bg(town_bg, 0.34)
 
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vb.offset_left = 70; vb.offset_top = 36; vb.offset_right = -70; vb.offset_bottom = -36
-	vb.add_theme_constant_override("separation", 20)
+	vb.offset_left = 48; vb.offset_top = 24; vb.offset_right = -48; vb.offset_bottom = -24
+	vb.add_theme_constant_override("separation", 14)
 	_screen_root.add_child(vb)
 
-	var tier_tag := "Маленькая деревня" if town_tier == 1 else ("Укреплённый город" if town_tier == 2 else "Столица королевства")
+	# Top status panel with Level + XP + Resources
+	var top_p := PanelContainer.new()
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(0.05, 0.06, 0.12, 0.88)
+	tsb.set_corner_radius_all(14)
+	tsb.content_margin_left = 20; tsb.content_margin_right = 20; tsb.content_margin_top = 10; tsb.content_margin_bottom = 10
+	top_p.add_theme_stylebox_override("panel", tsb)
+	vb.add_child(top_p)
+
 	var hdr := Label.new()
-	hdr.text = "🏠 %s (%s)   |   💰 %d   ⛏ %d   💎 %d   🧪 %d" % [
-		town_name.to_upper(), tier_tag, GameState.gold, GameState.ore, GameState.crystal, GameState.potions
+	hdr.text = "🏠 %s   |   ⭐ Ур. %d (%d/%d XP)   |   💰 %d   ⛏ %d   💎 %d   🧪 %d" % [
+		town_name.to_upper(), GameState.party_level, GameState.party_xp, GameState.xp_for_next_level(),
+		GameState.gold, GameState.ore, GameState.crystal, GameState.potions
 	]
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 32)
-	hdr.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
-	vb.add_child(hdr)
+	hdr.add_theme_font_size_override("font_size", 27)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.93, 0.56))
+	top_p.add_child(hdr)
 
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	tabs.add_theme_constant_override("separation", 18)
+	tabs.add_theme_constant_override("separation", 12)
 	vb.add_child(tabs)
 
-	var b_shop := _mk_btn("🛒 Лавка" if town_tier == 1 else "🛒 Рынок", Color(0.22, 0.52, 0.42) if tab == 0 else Color(0.18, 0.22, 0.34), 280, 70, 26)
-	b_shop.pressed.connect(func(): _show_town_screen(0))
+	var b_guild := _mk_btn("📜 Гильдия", Color(0.74, 0.48, 0.14) if tab == 0 else Color(0.16, 0.20, 0.32), 210, 66, 23)
+	b_guild.pressed.connect(func(): _show_town_screen(0))
+	tabs.add_child(b_guild)
+
+	var b_shop := _mk_btn("🛒 Лавка" if town_tier == 1 else "🛒 Рынок", Color(0.22, 0.52, 0.42) if tab == 1 else Color(0.16, 0.20, 0.32), 190, 66, 23)
+	b_shop.pressed.connect(func(): _show_town_screen(1))
 	tabs.add_child(b_shop)
 
-	var b_forge := _mk_btn("⚒ Кузница (до +%d)" % max_wlv, Color(0.76, 0.42, 0.18) if tab == 1 else Color(0.18, 0.22, 0.34), 310, 70, 24)
-	b_forge.pressed.connect(func(): _show_town_screen(1))
+	var b_forge := _mk_btn("⚒ Кузница (+%d)" % max_wlv, Color(0.76, 0.36, 0.18) if tab == 2 else Color(0.16, 0.20, 0.32), 240, 66, 22)
+	b_forge.pressed.connect(func(): _show_town_screen(2))
 	tabs.add_child(b_forge)
 
-	var b_tavern := _mk_btn("🔥 Костёр" if town_tier == 1 else "🍻 Таверна", Color(0.50, 0.28, 0.64) if tab == 2 else Color(0.18, 0.22, 0.34), 240, 70, 25)
-	b_tavern.pressed.connect(func(): _show_town_screen(2))
+	var b_tavern := _mk_btn("🔥 Костёр" if town_tier == 1 else "🍻 Таверна", Color(0.50, 0.28, 0.64) if tab == 3 else Color(0.16, 0.20, 0.32), 200, 66, 23)
+	b_tavern.pressed.connect(func(): _show_town_screen(3))
 	tabs.add_child(b_tavern)
 
 	if town_tier == 1:
 		var tod_names := ["🌅 Утро", "☀️ День", "🌇 Вечер", "🌙 Ночь"]
-		var b_tod := _mk_btn(String(tod_names[_town_tod_idx % tod_names.size()]), Color(0.28, 0.34, 0.54), 210, 70, 24)
+		var b_tod := _mk_btn(String(tod_names[_town_tod_idx % tod_names.size()]), Color(0.26, 0.32, 0.50), 175, 66, 22)
 		b_tod.pressed.connect(func():
 			_town_tod_idx = (_town_tod_idx + 1) % 4
 			_show_town_screen(tab)
 		)
 		tabs.add_child(b_tod)
 
-	var b_back := _mk_btn("🗺 На карту", Color(0.32, 0.36, 0.56), 220, 70, 25)
-	b_back.pressed.connect(_show_world_map)
-	tabs.add_child(b_back)
+	var b_chars := _mk_btn("👥 Отряд", Color(0.42, 0.26, 0.58), 165, 66, 22)
+	b_chars.pressed.connect(func(): _show_characters_screen(false))
+	tabs.add_child(b_chars)
+
+	var b_map := _mk_btn("🗺 Карта", Color(0.28, 0.36, 0.56), 165, 66, 22)
+	b_map.pressed.connect(_show_world_map)
+	tabs.add_child(b_map)
 
 	var content := VBoxContainer.new()
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	content.add_theme_constant_override("separation", 16)
+	content.add_theme_constant_override("separation", 12)
 	vb.add_child(content)
 
 	if tab == 0:
+		# ГИЛЬДИЯ НАЁМНИКОВ — квесты для прокачки уровня + выезд в следующий город!
+		var quests := GameState.get_quests_for_city(town_id)
+		if quests.is_empty():
+			var end_lbl := Label.new()
+			end_lbl.text = "🎉 Столица Соларис достигнута! Глава 1 завершена — в Главе 2 откроются новые гильдии и Дом героинь!"
+			end_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			end_lbl.add_theme_font_size_override("font_size", 30)
+			content.add_child(end_lbl)
+		else:
+			for q in quests:
+				var qd: Dictionary = q
+				var qid: String = String(qd["id"])
+				var min_lv: int = int(qd["min_lv"])
+				var done := GameState.completed_quests.find(qid) >= 0
+				var can_take := GameState.party_level >= min_lv and (bool(qd["repeatable"]) or not done)
+				var type_tag := "🌪 Выживание" if String(qd["type"]) == "survival" else ("💬 Сюжет" if String(qd["type"]) == "story" else ("🏆 Дуэль" if String(qd["type"]) == "duel" else "⚔️ 3D-Бой"))
+				var unlock_arr: Array = qd["unlock"]
+				var hero_hint := ""
+				if not done and not unlock_arr.is_empty():
+					hero_hint = "  ★ +Героиня!"
+				var lock_hint := "  [Нужен Ур. %d]" % min_lv if GameState.party_level < min_lv else ("  ✓ Выполнено" if (done and not bool(qd["repeatable"])) else "")
+				var b := _mk_btn(
+					"[Ранг %s] %s  (%s)  |  +%d XP, +%d💰%s%s" % [
+						String(qd["rank"]), String(qd["title"]), type_tag, int(qd["xp"]), int(qd["gold"]), hero_hint, lock_hint
+					],
+					Color(0.20, 0.34, 0.56) if can_take else Color(0.16, 0.16, 0.22), 1240, 76, 22
+				)
+				b.disabled = not can_take
+				var q_cap: Dictionary = qd
+				b.pressed.connect(func(): _accept_guild_quest(q_cap))
+				content.add_child(b)
+
+		# Кнопка выезда в следующий более крупный город (с приключениями в пути!)
+		if GameState.ROAD_TRIPS.has(town_id):
+			var trip: Dictionary = GameState.ROAD_TRIPS[town_id]
+			var target_id: String = String(trip["target"])
+			var target_name: String = String(trip["target_name"])
+			var req_lv: int = int(trip["req_lv"])
+			var already_open := GameState.unlocked_cities.find(target_id) >= 0
+			var ready_to_go := GameState.can_travel_from(town_id)
+			var road_text := ("🐎 Перейти в %s (открыт!)" % target_name) if already_open else (
+				("🐎 Отправиться в %s (Приключение в пути!)" % target_name) if ready_to_go else ("🔒 Караван в %s — прокачайся в Гильдии до Ур. %d (сейчас Ур. %d)" % [target_name, req_lv, GameState.party_level])
+			)
+			var b_road := _mk_btn(road_text, Color(0.16, 0.62, 0.34) if (already_open or ready_to_go) else Color(0.24, 0.20, 0.26), 1240, 84, 25)
+			b_road.disabled = (not already_open) and (not ready_to_go)
+			var t_cap: Dictionary = trip
+			b_road.pressed.connect(func():
+				if already_open:
+					_active_town_node = GameState.get_node_by_id(target_id)
+					_show_town_screen(0)
+				else:
+					_start_road_adventure(t_cap)
+			)
+			content.add_child(b_road)
+	elif tab == 1:
 		var items: Array = [
 			{"label": "🧪 Купить Зелье HP (+110 HP в дуэлях) — 40 золота", "cost": 40, "act": "pot", "min_tier": 1},
 			{"label": "⛏ Купить Руду (для заточки оружия) — 35 золота", "cost": 35, "act": "ore", "min_tier": 1},
@@ -759,10 +843,10 @@ func _show_town_screen(tab: int = 0) -> void:
 					for s in GameState.party:
 						GameState.hero_bond[s] = int(GameState.hero_bond.get(s, 1)) + 1
 				GameState.save_to_slot(0)
-				_show_town_screen(0)
+				_show_town_screen(1)
 			)
 			content.add_child(b)
-	elif tab == 1:
+	elif tab == 2:
 		for slug in GameState.unlocked_heroes:
 			var spec: Dictionary = GameState.hero_db[slug]
 			var wlv: int = int(GameState.weapon_levels.get(slug, 1))
@@ -775,7 +859,7 @@ func _show_town_screen(tab: int = 0) -> void:
 				"⚒ %s — %s (+%d → +%d)%s" % [
 					String(spec["name"]), String(spec["weapon"]), wlv, wlv + 1, cap_hint
 				],
-				Color(0.58, 0.32, 0.16), 1180, 82, 23
+				Color(0.58, 0.32, 0.16), 1180, 80, 23
 			)
 			b.disabled = at_cap or GameState.gold < g_cost or GameState.ore < o_cost
 			b.pressed.connect(func():
@@ -784,15 +868,15 @@ func _show_town_screen(tab: int = 0) -> void:
 				GameState.ore -= o_cost
 				GameState.weapon_levels[s_cap] = wlv + 1
 				GameState.save_to_slot(0)
-				_show_town_screen(1)
+				_show_town_screen(2)
 			)
 			content.add_child(b)
 	else:
 		var info := Label.new()
 		if town_tier == 1:
-			info.text = "Уютный костёр в деревне Оукхейвен. Можно перевести дух и сохранить прогресс."
+			info.text = "Уютный костёр в деревне Оукхейвен. Здесь можно отдохнуть, сменить время суток и сохранить прогресс."
 		elif town_tier == 2:
-			info.text = "Шумная таверна Валдена. Здесь собираются искатели приключений перед походом в руины."
+			info.text = "Шумная таверна Валдена. После прокачки до Ур. 5 можно отправиться в Столицу Соларис!"
 		else:
 			info.text = "Столица Соларис! Ты прошёл Главу 1 — в Главе 2 здесь откроется твой личный Дом героинь!"
 		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -802,13 +886,84 @@ func _show_town_screen(tab: int = 0) -> void:
 		var b_rest := _mk_btn("☕ Отдохнуть и сохраниться (Автосейв)", Color(0.22, 0.56, 0.36), 640, 84, 28)
 		b_rest.pressed.connect(func():
 			GameState.save_to_slot(0)
-			_show_town_screen(2)
+			_show_town_screen(3)
 		)
 		content.add_child(b_rest)
 
 		var b_slot := _mk_btn("💾 Выбрать слот сохранения (1–5)", Color(0.26, 0.42, 0.72), 640, 84, 28)
 		b_slot.pressed.connect(func(): _show_saves_screen(true, false))
 		content.add_child(b_slot)
+
+
+func _accept_guild_quest(q: Dictionary) -> void:
+	_active_quest = q
+	_road_trip_target = ""
+	var qtype: String = String(q["type"])
+	if qtype == "story":
+		_show_story_event()
+	elif qtype == "survival":
+		_start_survival_battle()
+	elif qtype == "duel":
+		_start_duel_battle()
+	else:
+		_start_party3d_battle(int(q["stage"]), qtype == "boss3d")
+
+
+func _start_road_adventure(trip: Dictionary) -> void:
+	_clear_screen()
+	_active_quest = {}
+	_road_trip_target = String(trip["target"])
+	var target_name: String = String(trip["target_name"])
+	var stage_i: int = int(trip["stage"])
+	_make_bg("res://assets/backgrounds/party_bg_forest_pano.png", 0.52)
+
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 110; vb.offset_top = 60; vb.offset_right = -110; vb.offset_bottom = -60
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 24)
+	_screen_root.add_child(vb)
+
+	var title := Label.new()
+	title.text = "🐎 ДОРОЖНОЕ ПРИКЛЮЧЕНИЕ: ПУТЬ В %s" % target_name.to_upper()
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	vb.add_child(title)
+
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.07, 0.14, 0.92)
+	sb.border_width_left = 3; sb.border_width_right = 3; sb.border_width_top = 3; sb.border_width_bottom = 3
+	sb.border_color = Color(1.0, 0.84, 0.32)
+	sb.set_corner_radius_all(18)
+	sb.content_margin_left = 36; sb.content_margin_right = 36; sb.content_margin_top = 28; sb.content_margin_bottom = 28
+	box.add_theme_stylebox_override("panel", sb)
+	vb.add_child(box)
+
+	var txt := Label.new()
+	txt.text = "%s\n\n%s\n\nВыбери действие перед тем, как прорваться через засаду у ворот города!" % [
+		String(trip["event_title"]), String(trip["event_text"])
+	]
+	txt.autowrap_mode = TextServer.AUTOWRAP_WORD
+	txt.add_theme_font_size_override("font_size", 28)
+	box.add_child(txt)
+
+	var b1 := _mk_btn("🤝 Помочь торговцу (+70💰, +1🧪) → В бой на тракте!", Color(0.20, 0.56, 0.36), 920, 82, 26)
+	b1.pressed.connect(func():
+		GameState.gold += 70
+		GameState.potions += 1
+		_start_party3d_battle(stage_i, true)
+	)
+	vb.add_child(b1)
+
+	var b2 := _mk_btn("🧭 Осмотреть древний алтарь (+55 XP, +2⛏) → В бой на тракте!", Color(0.32, 0.38, 0.68), 920, 82, 26)
+	b2.pressed.connect(func():
+		GameState.add_xp(55)
+		GameState.ore += 2
+		_start_party3d_battle(stage_i, true)
+	)
+	vb.add_child(b2)
 
 
 # ============================================================================
@@ -856,12 +1011,17 @@ func _show_story_event() -> void:
 	txt.text = "Аканэ и Хина: «Эй, Рин! Ты одна пробилась через лесную засаду? Дальше в Древних руинах опасно — возьми нас в отряд! Втроём мы разнесём любого стража!»\n\n★ К отряду присоединились: Аканэ (Быстрая, Огонь) и Хина (Быстрая, Ветер)!"
 	box.add_child(txt)
 
-	var ok := _mk_btn("Принять в отряд и вернуться на карту!", Color(0.18, 0.64, 0.36), 620, 84, 30)
+	var ok := _mk_btn("Принять в отряд (+90 XP, +100💰) и вернуться в Гильдию!", Color(0.18, 0.64, 0.36), 720, 84, 28)
 	ok.pressed.connect(func():
 		GameState.unlock_hero("akane")
 		GameState.unlock_hero("hina")
+		GameState.gold += 100
+		GameState.ore += 1
+		GameState.add_xp(90)
+		GameState.mark_quest_completed("q_old_bridge")
 		GameState.mark_node_completed("old_bridge")
-		_show_world_map()
+		_active_quest = {}
+		_show_town_screen(0)
 	)
 	vb.add_child(ok)
 
@@ -903,21 +1063,94 @@ func _on_battle_finished(victory: bool, rewards: Dictionary) -> void:
 	_active_battle = null
 	_screen_root.visible = true
 
-	if victory:
-		GameState.gold += int(rewards.get("gold", 0))
-		GameState.ore += int(rewards.get("ore", 0))
-		GameState.crystal += int(rewards.get("crystal", 0))
-		GameState.essence += int(rewards.get("essence", 0))
-		for s in GameState.party:
-			GameState.hero_levels[s] = int(GameState.hero_levels.get(s, 1)) + 1
-		if _active_node_id == "ruins_3d":
-			GameState.unlock_hero("vesper")
-		elif _active_node_id == "arena_duel":
-			GameState.unlock_hero("yuki")
-			GameState.unlock_hero("kolobok")
-		elif _active_node_id == "dragon_boss":
-			GameState.unlock_hero("aoi")
-			GameState.unlock_hero("unicorn")
-		GameState.mark_node_completed(_active_node_id)
+	if not victory:
+		_road_trip_target = ""
+		_active_quest = {}
+		_show_battle_result(false, 0, 0, 0, 0, [], "")
+		return
 
-	_show_world_map()
+	var gain_gold := int(rewards.get("gold", 0))
+	var gain_ore := int(rewards.get("ore", 0))
+	var gain_cry := int(rewards.get("crystal", 0))
+	var gain_xp := 75
+	var new_heroes: Array[String] = []
+	var arrived_city := ""
+
+	if not _active_quest.is_empty():
+		gain_gold = int(_active_quest.get("gold", gain_gold))
+		gain_ore = int(_active_quest.get("ore", gain_ore))
+		gain_cry = int(_active_quest.get("crystal", gain_cry))
+		gain_xp = int(_active_quest.get("xp", 80))
+		for s in _active_quest.get("unlock", []):
+			if GameState.unlock_hero(String(s)):
+				new_heroes.append(String(s))
+		GameState.mark_quest_completed(String(_active_quest["id"]))
+		_active_quest = {}
+	elif not _road_trip_target.is_empty():
+		gain_xp = 150
+		GameState.unlock_city(_road_trip_target)
+		_active_town_node = GameState.get_node_by_id(_road_trip_target)
+		arrived_city = String(_active_town_node.get("name", ""))
+		_road_trip_target = ""
+	else:
+		if _active_node_id == "ruins_3d":
+			if GameState.unlock_hero("vesper"): new_heroes.append("vesper")
+		elif _active_node_id == "arena_duel":
+			if GameState.unlock_hero("yuki"): new_heroes.append("yuki")
+			if GameState.unlock_hero("kolobok"): new_heroes.append("kolobok")
+		elif _active_node_id == "dragon_boss":
+			if GameState.unlock_hero("aoi"): new_heroes.append("aoi")
+			if GameState.unlock_hero("unicorn"): new_heroes.append("unicorn")
+		if not _active_node_id.is_empty():
+			GameState.mark_node_completed(_active_node_id)
+
+	GameState.gold += gain_gold
+	GameState.ore += gain_ore
+	GameState.crystal += gain_cry
+	var lv_ups := GameState.add_xp(gain_xp)
+	GameState.save_to_slot(0)
+	_show_battle_result(true, gain_xp, lv_ups, gain_gold, gain_ore, new_heroes, arrived_city)
+
+
+func _show_battle_result(victory: bool, gain_xp: int, lv_ups: int, gain_gold: int, gain_ore: int, new_heroes: Array[String], arrived_city: String) -> void:
+	_clear_screen()
+	_make_bg("res://assets/ui/town_city_bg.png" if not arrived_city.is_empty() else "res://assets/ui/town_village_bg.png", 0.68)
+
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_CENTER)
+	vb.offset_left = -460; vb.offset_right = 460; vb.offset_top = -300; vb.offset_bottom = 300
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 20)
+	_screen_root.add_child(vb)
+
+	var title := Label.new()
+	if not victory:
+		title.text = "ПОРАЖЕНИЕ / ОТСТУПЛЕНИЕ"
+		title.add_theme_color_override("font_color", Color(1.0, 0.42, 0.42))
+	elif not arrived_city.is_empty():
+		title.text = "🎉 ПРИБЫТИЕ В %s!" % arrived_city.to_upper()
+		title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.42))
+	else:
+		title.text = "★ КВЕСТ ВЫПОЛНЕН!"
+		title.add_theme_color_override("font_color", Color(0.45, 0.96, 0.58))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 46)
+	vb.add_child(title)
+
+	var details := Label.new()
+	if victory:
+		var lv_txt := ("\n⭐ ПОВЫШЕНИЕ УРОВНЯ! Текущий уровень: Ур. %d!" % GameState.party_level) if lv_ups > 0 else ("\nУр. %d (%d/%d XP)" % [GameState.party_level, GameState.party_xp, GameState.xp_for_next_level()])
+		var hero_txt := ""
+		if not new_heroes.is_empty():
+			hero_txt = "\n★ Новые напарницы в отряде: %s" % ", ".join(new_heroes)
+		details.text = "Награда: +%d XP   •   +%d золота   •   +%d руды%s%s" % [gain_xp, gain_gold, gain_ore, lv_txt, hero_txt]
+	else:
+		details.text = "Отряд вернулся в город для отдыха. Подкачайся в Гильдии или заточи оружие в Кузнице!"
+	details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	details.autowrap_mode = TextServer.AUTOWRAP_WORD
+	details.add_theme_font_size_override("font_size", 28)
+	vb.add_child(details)
+
+	var btn_ok := _mk_btn("Войти в %s →" % arrived_city if not arrived_city.is_empty() else "Вернуться в Гильдию →", Color(0.18, 0.60, 0.36), 540, 82, 28)
+	btn_ok.pressed.connect(func(): _show_town_screen(0))
+	vb.add_child(btn_ok)

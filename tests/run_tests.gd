@@ -19,12 +19,36 @@ func _assert(cond: bool, msg: String) -> void:
 func _init() -> void:
 	print("=== Vaiwu Story Headless Test Suite ===")
 	_test_game_state_progression()
+	_test_guild_quests_xp_and_road_trip()
 	_test_town_tiers_and_economy()
 	_test_save_and_load_roundtrip()
 	_test_api_security_validation()
 	_test_required_assets_exist()
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
+
+
+func _test_guild_quests_xp_and_road_trip() -> void:
+	var gs: Node = GameStateScript.new()
+	gs._ready()
+	_assert(gs.party_level == 1 and gs.party_xp == 0, "New game starts at Level 1 with 0 XP")
+	_assert(gs.get_quests_for_city("village_oak").size() >= 4, "Starter village Guild offers 4+ quests")
+	_assert(not gs.can_travel_from("village_oak"), "Cannot travel to Valden at Level 1")
+
+	var lv_ups: int = gs.add_xp(240)
+	_assert(lv_ups >= 2 and gs.party_level >= 3, "Gaining XP levels up party to Level 3+")
+	_assert(gs.can_travel_from("village_oak"), "Caravan to Trade City Valden unlocks at Level 3")
+
+	gs.unlock_city("town_valden")
+	_assert(gs.unlocked_cities.find("town_valden") >= 0, "Trade City Valden added to unlocked_cities")
+	_assert(gs.get_quests_for_city("town_valden").size() >= 3, "Valden Guild offers higher-rank quests")
+
+	gs.mark_quest_completed("q_old_bridge")
+	_assert(gs.save_to_slot(4), "Saving guild progress to slot 4 succeeds")
+	gs.reset_new_game()
+	_assert(gs.load_from_slot(4), "Loading guild progress from slot 4 succeeds")
+	_assert(gs.party_level >= 3 and gs.unlocked_cities.find("town_valden") >= 0, "Loaded save preserves level and unlocked cities")
+	gs.free()
 
 
 func _test_game_state_progression() -> void:
