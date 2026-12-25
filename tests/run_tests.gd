@@ -84,6 +84,10 @@ func _test_town_tiers_and_economy() -> void:
 	_assert(int(v_node["tier"]) == 1 and int(t_node["tier"]) == 2 and int(c_node["tier"]) == 3, "Town tiers grow 1 -> 2 -> 3")
 	_assert(float(v_node["size"]) < float(t_node["size"]) and float(t_node["size"]) < float(c_node["size"]), "Map town icon sizes scale up with city size")
 	_assert(gs.get_town_max_weapon_lv(1) == 2 and gs.get_town_max_weapon_lv(2) == 5 and gs.get_town_max_weapon_lv(3) == 10, "Forge upgrade cap grows with town tier")
+	_assert(gs.get_town_max_skill_lv(1) == 2 and gs.get_town_max_skill_lv(2) == 5 and gs.get_town_max_skill_lv(3) == 10, "Training ground skill cap is basic (2) in village and grows in larger cities")
+	var base_sm: float = gs.get_hero_skill_mult("rin")
+	gs.skill_levels["rin"] = 2
+	_assert(gs.get_hero_skill_mult("rin") > base_sm, "Training skills increases hero skill multiplier")
 
 	var base_atk: int = gs.get_hero_atk("rin")
 	gs.weapon_levels["rin"] = 3

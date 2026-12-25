@@ -69,6 +69,7 @@ var party: Array[String] = ["rin"]
 var completed_nodes: Array[String] = []
 var hero_levels: Dictionary = {}
 var weapon_levels: Dictionary = {}
+var skill_levels: Dictionary = {}
 var hero_bond: Dictionary = {}
 var play_seconds: float = 0.0
 
@@ -144,6 +145,7 @@ func register_dlc_character(meta: Dictionary, dir_path: String) -> void:
 		hero_order.append(slug)
 	if not hero_levels.has(slug): hero_levels[slug] = 1
 	if not weapon_levels.has(slug): weapon_levels[slug] = 1
+	if not skill_levels.has(slug): skill_levels[slug] = 1
 	if not hero_bond.has(slug): hero_bond[slug] = 1
 
 
@@ -178,10 +180,12 @@ func reset_new_game() -> void:
 	completed_nodes = []
 	hero_levels = {}
 	weapon_levels = {}
+	skill_levels = {}
 	hero_bond = {}
 	for slug in HERO_ORDER:
 		hero_levels[slug] = 1
 		weapon_levels[slug] = 1
+		skill_levels[slug] = 1
 		hero_bond[slug] = 1
 	play_seconds = 0.0
 
@@ -221,6 +225,19 @@ func get_town_max_weapon_lv(tier: int) -> int:
 	if tier == 2:
 		return 5
 	return 10
+
+
+func get_town_max_skill_lv(tier: int) -> int:
+	if tier <= 1:
+		return 2 # В деревне — только самые базовые скиллы!
+	if tier == 2:
+		return 5 # В Валдене — продвинутые скиллы
+	return 10    # В Столице Соларис — мастерские скиллы
+
+
+func get_hero_skill_mult(slug: String) -> float:
+	var slv: int = int(skill_levels.get(slug, 1))
+	return 1.0 + float(slv - 1) * 0.18
 
 
 func mark_node_completed(node_id: String) -> void:
@@ -311,6 +328,7 @@ func save_to_slot(slot: int) -> bool:
 		"completed_nodes": completed_nodes,
 		"hero_levels": hero_levels,
 		"weapon_levels": weapon_levels,
+		"skill_levels": skill_levels,
 		"hero_bond": hero_bond,
 		"play_seconds": play_seconds,
 		"settings": settings,
@@ -373,6 +391,7 @@ func load_from_slot(slot: int) -> bool:
 		completed_nodes.append(String(s))
 	hero_levels = d.get("hero_levels", hero_levels)
 	weapon_levels = d.get("weapon_levels", weapon_levels)
+	skill_levels = d.get("skill_levels", skill_levels)
 	hero_bond = d.get("hero_bond", hero_bond)
 	play_seconds = float(d.get("play_seconds", 0.0))
 	if typeof(d.get("settings")) == TYPE_DICTIONARY:

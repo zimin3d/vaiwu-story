@@ -567,7 +567,8 @@ func _trigger_action(hero_idx: int, kind: int) -> void:
 		_cutin_panel.visible = true
 	elif kind == 1:
 		_shake_timer = 0.20
-		var dmg := int(base_atk * 2.4)
+		var smult: float = GameState.get_hero_skill_mult(String(h["slug"]))
+		var dmg := int(base_atk * 2.4 * smult)
 		for e in _enemies:
 			if not bool(e["dead"]):
 				_apply_damage(e, dmg, h["color"] as Color, "-%d" % dmg)
