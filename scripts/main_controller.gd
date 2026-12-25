@@ -692,6 +692,7 @@ func _show_town_screen(tab: int = 0) -> void:
 		]
 		town_bg = String(tod_bgs[_town_tod_idx % tod_bgs.size()])
 	var max_wlv := GameState.get_town_max_weapon_lv(town_tier)
+	var max_slv := GameState.get_town_max_skill_lv(town_tier)
 	_make_bg(town_bg, 0.34)
 
 	var vb := VBoxContainer.new()
@@ -721,39 +722,28 @@ func _show_town_screen(tab: int = 0) -> void:
 
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	tabs.add_theme_constant_override("separation", 12)
+	tabs.add_theme_constant_override("separation", 8)
 	vb.add_child(tabs)
 
-	var b_guild := _mk_btn("📜 Гильдия", Color(0.74, 0.48, 0.14) if tab == 0 else Color(0.16, 0.20, 0.32), 210, 66, 23)
-	b_guild.pressed.connect(func(): _show_town_screen(0))
-	tabs.add_child(b_guild)
+	var tab_defs := [
+		{"i": 0, "t": "📜 Гильдия",      "c": Color(0.74, 0.48, 0.14)},
+		{"i": 1, "t": "🛏 Гостиница",    "c": Color(0.24, 0.46, 0.74)},
+		{"i": 2, "t": "🍻 Таверна",      "c": Color(0.54, 0.28, 0.66)},
+		{"i": 3, "t": "⚒ Кузница",       "c": Color(0.76, 0.36, 0.18)},
+		{"i": 4, "t": "🧪 Лавка зелий",  "c": Color(0.18, 0.54, 0.42)},
+		{"i": 5, "t": "🥋 Тренировка",   "c": Color(0.68, 0.24, 0.32)},
+	]
+	for td in tab_defs:
+		var ti: int = int(td["i"])
+		var b_tab := _mk_btn(String(td["t"]), td["c"] as Color if tab == ti else Color(0.15, 0.18, 0.28), 200, 62, 20)
+		b_tab.pressed.connect(func(): _show_town_screen(ti))
+		tabs.add_child(b_tab)
 
-	var b_shop := _mk_btn("🛒 Лавка" if town_tier == 1 else "🛒 Рынок", Color(0.22, 0.52, 0.42) if tab == 1 else Color(0.16, 0.20, 0.32), 190, 66, 23)
-	b_shop.pressed.connect(func(): _show_town_screen(1))
-	tabs.add_child(b_shop)
-
-	var b_forge := _mk_btn("⚒ Кузница (+%d)" % max_wlv, Color(0.76, 0.36, 0.18) if tab == 2 else Color(0.16, 0.20, 0.32), 240, 66, 22)
-	b_forge.pressed.connect(func(): _show_town_screen(2))
-	tabs.add_child(b_forge)
-
-	var b_tavern := _mk_btn("🔥 Костёр" if town_tier == 1 else "🍻 Таверна", Color(0.50, 0.28, 0.64) if tab == 3 else Color(0.16, 0.20, 0.32), 200, 66, 23)
-	b_tavern.pressed.connect(func(): _show_town_screen(3))
-	tabs.add_child(b_tavern)
-
-	if town_tier == 1:
-		var tod_names := ["🌅 Утро", "☀️ День", "🌇 Вечер", "🌙 Ночь"]
-		var b_tod := _mk_btn(String(tod_names[_town_tod_idx % tod_names.size()]), Color(0.26, 0.32, 0.50), 175, 66, 22)
-		b_tod.pressed.connect(func():
-			_town_tod_idx = (_town_tod_idx + 1) % 4
-			_show_town_screen(tab)
-		)
-		tabs.add_child(b_tod)
-
-	var b_chars := _mk_btn("👥 Отряд", Color(0.42, 0.26, 0.58), 165, 66, 22)
+	var b_chars := _mk_btn("👥 Отряд", Color(0.42, 0.26, 0.58), 145, 62, 20)
 	b_chars.pressed.connect(func(): _show_characters_screen(false))
 	tabs.add_child(b_chars)
 
-	var b_map := _mk_btn("🗺 Карта", Color(0.28, 0.36, 0.56), 165, 66, 22)
+	var b_map := _mk_btn("🗺 Карта", Color(0.28, 0.36, 0.56), 145, 62, 20)
 	b_map.pressed.connect(_show_world_map)
 	tabs.add_child(b_map)
 
@@ -819,34 +809,67 @@ func _show_town_screen(tab: int = 0) -> void:
 			)
 			content.add_child(b_road)
 	elif tab == 1:
-		var items: Array = [
-			{"label": "🧪 Купить Зелье HP (+110 HP в дуэлях) — 40 золота", "cost": 40, "act": "pot", "min_tier": 1},
-			{"label": "⛏ Купить Руду (для заточки оружия) — 35 золота", "cost": 35, "act": "ore", "min_tier": 1},
-			{"label": "💎 Купить Кристалл (только в городах) — 60 золота", "cost": 60, "act": "cry", "min_tier": 2},
-			{"label": "🎁 Подарок героиням (+1 Доверие всем в пати) — 90 золота", "cost": 90, "act": "gift", "min_tier": 2},
-		]
-		for it in items:
-			var min_t: int = int(it["min_tier"])
-			var cost: int = int(it["cost"])
-			var act: String = String(it["act"])
-			var locked_by_tier := town_tier < min_t
-			var txt_lbl: String = String(it["label"]) + ("  [Доступно в Валдене]" if locked_by_tier else "")
-			var b := _mk_btn(txt_lbl, Color(0.18, 0.36, 0.54), 1080, 82, 24)
-			b.disabled = locked_by_tier or GameState.gold < cost
-			b.pressed.connect(func():
-				if locked_by_tier or GameState.gold < cost: return
-				GameState.gold -= cost
-				if act == "pot": GameState.potions += 1
-				elif act == "ore": GameState.ore += 1
-				elif act == "cry": GameState.crystal += 1
-				elif act == "gift":
-					for s in GameState.party:
-						GameState.hero_bond[s] = int(GameState.hero_bond.get(s, 1)) + 1
-				GameState.save_to_slot(0)
-				_show_town_screen(1)
-			)
-			content.add_child(b)
+		# ГОСТИНИЦА — отдых, смена времени суток и сохранения
+		var inn_info := Label.new()
+		inn_info.text = "🛏 Гостиница (%s). Здесь отряд отдыхает до утра/вечера/ночи и сохраняет прогресс." % town_name
+		inn_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		inn_info.add_theme_font_size_override("font_size", 26)
+		content.add_child(inn_info)
+
+		if town_tier == 1:
+			var tod_row := HBoxContainer.new()
+			tod_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			tod_row.add_theme_constant_override("separation", 14)
+			content.add_child(tod_row)
+			var tod_names := ["🌅 Утро", "☀️ День", "🌇 Вечер", "🌙 Ночь"]
+			for ti in 4:
+				var idx_cap := ti
+				var bt := _mk_btn(String(tod_names[ti]), Color(0.26, 0.50, 0.78) if _town_tod_idx == ti else Color(0.18, 0.22, 0.34), 210, 68, 22)
+				bt.pressed.connect(func():
+					_town_tod_idx = idx_cap
+					_show_town_screen(1)
+				)
+				tod_row.add_child(bt)
+
+		var b_rest := _mk_btn("☕ Отдохнуть в номере и сохраниться (Автосейв)", Color(0.20, 0.58, 0.36), 720, 80, 26)
+		b_rest.pressed.connect(func():
+			GameState.save_to_slot(0)
+			_show_town_screen(1)
+		)
+		content.add_child(b_rest)
+
+		var b_slot := _mk_btn("💾 Выбрать слот сохранения (1–5)", Color(0.26, 0.42, 0.72), 720, 80, 26)
+		b_slot.pressed.connect(func(): _show_saves_screen(true, false))
+		content.add_child(b_slot)
 	elif tab == 2:
+		# ТАВЕРНА — слухи и угощение для отряда (+Доверие и +XP)
+		var tav_info := Label.new()
+		tav_info.text = "🍻 Таверна (%s). Слухи: «Чтобы проехать в Город Валден, сначала докачайся до Ур. 3 в Гильдии!»" % town_name if town_tier == 1 else "🍻 Таверна (%s). Опытные наёмники советуют заточить оружие до +4 перед перевалом в Соларис!" % town_name
+		tav_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tav_info.autowrap_mode = TextServer.AUTOWRAP_WORD
+		tav_info.add_theme_font_size_override("font_size", 26)
+		content.add_child(tav_info)
+
+		var b_meal := _mk_btn("🍖 Угостить отряд ужином (+1 Доверие всем, +20 XP) — 45 золота", Color(0.58, 0.30, 0.62), 920, 84, 25)
+		b_meal.disabled = GameState.gold < 45
+		b_meal.pressed.connect(func():
+			if GameState.gold < 45: return
+			GameState.gold -= 45
+			for s in GameState.party:
+				GameState.hero_bond[s] = int(GameState.hero_bond.get(s, 1)) + 1
+			GameState.add_xp(20)
+			GameState.save_to_slot(0)
+			_show_town_screen(2)
+		)
+		content.add_child(b_meal)
+	elif tab == 3:
+		# КУЗНИЦА — заточка оружия с лимитом по размеру города
+		var f_hdr := Label.new()
+		f_hdr.text = "⚒ Кузница (%s) — максимальная заточка здесь: +%d" % [town_name, max_wlv]
+		f_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		f_hdr.add_theme_font_size_override("font_size", 25)
+		content.add_child(f_hdr)
+
 		for slug in GameState.unlocked_heroes:
 			var spec: Dictionary = GameState.hero_db[slug]
 			var wlv: int = int(GameState.weapon_levels.get(slug, 1))
@@ -854,12 +877,12 @@ func _show_town_screen(tab: int = 0) -> void:
 			var o_cost := wlv
 			var s_cap: String = String(slug)
 			var at_cap := wlv >= max_wlv
-			var cap_hint := "  [Предел кузницы! Иди в более крупный город]" if at_cap else "  |  Цена: %d золота, %d руды" % [g_cost, o_cost]
+			var cap_hint := "  [Предел кузницы! Езжай в более крупный город]" if at_cap else "  |  Цена: %d💰, %d⛏" % [g_cost, o_cost]
 			var b := _mk_btn(
 				"⚒ %s — %s (+%d → +%d)%s" % [
 					String(spec["name"]), String(spec["weapon"]), wlv, wlv + 1, cap_hint
 				],
-				Color(0.58, 0.32, 0.16), 1180, 80, 23
+				Color(0.58, 0.32, 0.16), 1180, 74, 22
 			)
 			b.disabled = at_cap or GameState.gold < g_cost or GameState.ore < o_cost
 			b.pressed.connect(func():
@@ -868,31 +891,78 @@ func _show_town_screen(tab: int = 0) -> void:
 				GameState.ore -= o_cost
 				GameState.weapon_levels[s_cap] = wlv + 1
 				GameState.save_to_slot(0)
-				_show_town_screen(2)
+				_show_town_screen(3)
+			)
+			content.add_child(b)
+	elif tab == 4:
+		# ЛАВКА ЗЕЛИЙ — зелья HP, руда, эликсиры опыта, кристаллы
+		var items: Array = [
+			{"label": "🧪 Зелье HP (+110 HP в боях) — 40 золота", "cost": 40, "act": "pot", "min_tier": 1},
+			{"label": "⛏ Мешок руды (для кузницы) — 35 золота", "cost": 35, "act": "ore", "min_tier": 1},
+			{"label": "📘 Эликсир опыта (+40 XP отряду) — 75 золота", "cost": 75, "act": "xp", "min_tier": 1},
+			{"label": "💎 Магический кристалл (только в городах) — 60 золота", "cost": 60, "act": "cry", "min_tier": 2},
+		]
+		for it in items:
+			var min_t: int = int(it["min_tier"])
+			var cost: int = int(it["cost"])
+			var act: String = String(it["act"])
+			var locked_by_tier := town_tier < min_t
+			var txt_lbl: String = String(it["label"]) + ("  [Доступно в Валдене]" if locked_by_tier else "")
+			var b := _mk_btn(txt_lbl, Color(0.18, 0.44, 0.42), 1080, 78, 24)
+			b.disabled = locked_by_tier or GameState.gold < cost
+			b.pressed.connect(func():
+				if locked_by_tier or GameState.gold < cost: return
+				GameState.gold -= cost
+				if act == "pot": GameState.potions += 1
+				elif act == "ore": GameState.ore += 1
+				elif act == "xp": GameState.add_xp(40)
+				elif act == "cry": GameState.crystal += 1
+				GameState.save_to_slot(0)
+				_show_town_screen(4)
 			)
 			content.add_child(b)
 	else:
-		var info := Label.new()
+		# ТРЕНИРОВОЧНАЯ ПЛОЩАДКА — прокачка скиллов (в деревне ограничена базовыми до Ур. 2!)
+		var tr_hdr := Label.new()
 		if town_tier == 1:
-			info.text = "Уютный костёр в деревне Оукхейвен. Здесь можно отдохнуть, сменить время суток и сохранить прогресс."
+			tr_hdr.text = "🥋 Тренировочная площадка (%s) — только базовые скиллы (макс. Ур. %d!)" % [town_name, max_slv]
 		elif town_tier == 2:
-			info.text = "Шумная таверна Валдена. После прокачки до Ур. 5 можно отправиться в Столицу Соларис!"
+			tr_hdr.text = "🥋 Академия боя (%s) — продвинутые скиллы (до Ур. %d)" % [town_name, max_slv]
 		else:
-			info.text = "Столица Соларис! Ты прошёл Главу 1 — в Главе 2 здесь откроется твой личный Дом героинь!"
-		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		info.add_theme_font_size_override("font_size", 28)
-		content.add_child(info)
+			tr_hdr.text = "🥋 Королевская арена (%s) — мастерские скиллы (до Ур. %d)" % [town_name, max_slv]
+		tr_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tr_hdr.add_theme_font_size_override("font_size", 25)
+		tr_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.52))
+		content.add_child(tr_hdr)
 
-		var b_rest := _mk_btn("☕ Отдохнуть и сохраниться (Автосейв)", Color(0.22, 0.56, 0.36), 640, 84, 28)
-		b_rest.pressed.connect(func():
-			GameState.save_to_slot(0)
-			_show_town_screen(3)
+		for slug in GameState.unlocked_heroes:
+			var spec: Dictionary = GameState.hero_db[slug]
+			var slv: int = int(GameState.skill_levels.get(slug, 1))
+			var cost := 60 * slv
+			var s_cap: String = String(slug)
+			var at_cap := slv >= max_slv
+			var hint := "  [Максимум базовых скиллов! Езжай в Валден для Ур. 3+]" if (at_cap and town_tier == 1) else ("  [Максимум этого города]" if at_cap else "  |  Цена: %d💰 (+18%% силы навыков)" % cost)
+			var b := _mk_btn(
+				"🥋 %s — Скиллы Ур.%d → Ур.%d%s" % [String(spec["name"]), slv, slv + 1, hint],
+				Color(0.64, 0.24, 0.34), 1200, 74, 22
+			)
+			b.disabled = at_cap or GameState.gold < cost
+			b.pressed.connect(func():
+				if at_cap or GameState.gold < cost: return
+				GameState.gold -= cost
+				GameState.skill_levels[s_cap] = slv + 1
+				GameState.save_to_slot(0)
+				_show_town_screen(5)
+			)
+			content.add_child(b)
+
+		var b_spar := _mk_btn("⚔️ Тренировочный спарринг-дуэль (+40 XP, +30💰)", Color(0.24, 0.44, 0.72), 780, 76, 24)
+		b_spar.pressed.connect(func():
+			_active_quest = {"id": "q_spar", "xp": 40, "gold": 30, "ore": 0, "crystal": 0, "unlock": [], "repeatable": true}
+			_road_trip_target = ""
+			_start_duel_battle()
 		)
-		content.add_child(b_rest)
-
-		var b_slot := _mk_btn("💾 Выбрать слот сохранения (1–5)", Color(0.26, 0.42, 0.72), 640, 84, 28)
-		b_slot.pressed.connect(func(): _show_saves_screen(true, false))
-		content.add_child(b_slot)
+		content.add_child(b_spar)
 
 
 func _accept_guild_quest(q: Dictionary) -> void:
