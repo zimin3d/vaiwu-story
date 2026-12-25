@@ -35,16 +35,30 @@ const CHAPTER1_EDGES := [
 	["dragon_boss", "citadel_solaris"],
 ]
 
+const RANKS := ["F", "E", "D", "C", "B", "A", "S"]
+const RANK_COLORS := {
+	"F": Color(0.74, 0.77, 0.84),
+	"E": Color(0.44, 0.90, 0.56),
+	"D": Color(0.36, 0.78, 1.00),
+	"C": Color(0.76, 0.50, 1.00),
+	"B": Color(1.00, 0.64, 0.24),
+	"A": Color(1.00, 0.34, 0.38),
+	"S": Color(1.00, 0.90, 0.24),
+}
+
 const GUILD_QUESTS := [
-	# Деревня Оукхейвен (tier 1) — качаемся с Ур. 1 до Ур. 3
-	{"id": "q_forest_patrol", "city": "village_oak", "rank": "F", "min_lv": 1, "title": "Зачистка лесной опушки", "type": "survival", "stage": 1, "xp": 65,  "gold": 85,  "ore": 2, "crystal": 0, "unlock": [],                  "repeatable": true,  "desc": "Выживание: отбейся от слаймов у опушки. Отлично подходит для фарма опыта и руды!"},
-	{"id": "q_old_bridge",    "city": "village_oak", "rank": "F", "min_lv": 1, "title": "Помощь у Старого моста", "type": "story",    "stage": 1, "xp": 90,  "gold": 100, "ore": 1, "crystal": 0, "unlock": ["akane", "hina"],   "repeatable": false, "desc": "Сюжетный заказ: встреть разведчиц Аканэ и Хину и прими их в отряд!"},
-	{"id": "q_ruins_clear",   "city": "village_oak", "rank": "E", "min_lv": 2, "title": "Разведка Древних руин",  "type": "party3d",  "stage": 0, "xp": 130, "gold": 145, "ore": 3, "crystal": 1, "unlock": ["vesper"],          "repeatable": true,  "desc": "Командный 3D-бой: зачисти руины от стражей. Первый раз открывает Веспер!"},
-	{"id": "q_village_duel",  "city": "village_oak", "rank": "E", "min_lv": 2, "title": "Испытание старосты",     "type": "duel",     "stage": 0, "xp": 110, "gold": 135, "ore": 2, "crystal": 1, "unlock": ["yuki", "kolobok"], "repeatable": true,  "desc": "Дуэль 1-на-1: проверь силу своего лидера. Первый раз открывает Юки и Колобка!"},
-	# Город Валден (tier 2) — качаемся с Ур. 3 до Ур. 6
-	{"id": "q_valden_horde",  "city": "town_valden", "rank": "D", "min_lv": 3, "title": "Оборона северных врат",  "type": "survival", "stage": 1, "xp": 140, "gold": 180, "ore": 4, "crystal": 2, "unlock": [],                  "repeatable": true,  "desc": "Выживание: сдержи натиск ночной орды у стен Валдена."},
-	{"id": "q_valden_arena",  "city": "town_valden", "rank": "D", "min_lv": 3, "title": "Турнир Арены Валдена",   "type": "duel",     "stage": 0, "xp": 165, "gold": 210, "ore": 3, "crystal": 2, "unlock": ["aoi"],             "repeatable": true,  "desc": "Дуэль 1-на-1 против чемпиона Валдена. Первый раз открывает Аой!"},
-	{"id": "q_valden_dragon", "city": "town_valden", "rank": "C", "min_lv": 4, "title": "Штурм Логова Стража",    "type": "boss3d",   "stage": 2, "xp": 260, "gold": 320, "ore": 5, "crystal": 4, "unlock": ["unicorn"],         "repeatable": true,  "desc": "Командный 3D-бой с боссом! Первый раз открывает Юникорн!"},
+	# Деревня Оукхейвен (tier 1) — ранги F и E
+	{"id": "q_forest_patrol", "city": "village_oak",     "rank": "F", "min_lv": 1, "title": "Зачистка лесной опушки",   "type": "survival", "stage": 1, "xp": 65,  "gold": 85,  "ore": 2, "crystal": 0, "unlock": [],                  "repeatable": true,  "desc": "Выживание: отбейся от слаймов у опушки."},
+	{"id": "q_old_bridge",    "city": "village_oak",     "rank": "F", "min_lv": 1, "title": "Помощь у Старого моста",   "type": "story",    "stage": 1, "xp": 90,  "gold": 100, "ore": 1, "crystal": 0, "unlock": ["akane", "hina"],   "repeatable": false, "desc": "Сюжет: прими Аканэ и Хину в отряд!"},
+	{"id": "q_ruins_clear",   "city": "village_oak",     "rank": "E", "min_lv": 2, "title": "Разведка Древних руин",    "type": "party3d",  "stage": 0, "xp": 130, "gold": 145, "ore": 3, "crystal": 1, "unlock": ["vesper"],          "repeatable": true,  "desc": "3D-бой: зачисти руины. Открывает Веспер!"},
+	{"id": "q_village_duel",  "city": "village_oak",     "rank": "E", "min_lv": 2, "title": "Испытание старосты",       "type": "duel",     "stage": 0, "xp": 110, "gold": 135, "ore": 2, "crystal": 1, "unlock": ["yuki", "kolobok"], "repeatable": true,  "desc": "Дуэль 1-на-1. Открывает Юки и Колобка!"},
+	# Город Валден (tier 2) — ранги D, C и B
+	{"id": "q_valden_horde",  "city": "town_valden",     "rank": "D", "min_lv": 3, "title": "Оборона северных врат",    "type": "survival", "stage": 1, "xp": 150, "gold": 180, "ore": 4, "crystal": 2, "unlock": [],                  "repeatable": true,  "desc": "Выживание: сдержи натиск орды у стен Валдена."},
+	{"id": "q_valden_arena",  "city": "town_valden",     "rank": "C", "min_lv": 4, "title": "Турнир Арены Валдена",     "type": "duel",     "stage": 0, "xp": 200, "gold": 240, "ore": 3, "crystal": 3, "unlock": ["aoi"],             "repeatable": true,  "desc": "Дуэль с чемпионом Валдена. Открывает Аой!"},
+	{"id": "q_valden_dragon", "city": "town_valden",     "rank": "B", "min_lv": 5, "title": "Штурм Логова Стража",      "type": "boss3d",   "stage": 2, "xp": 290, "gold": 350, "ore": 5, "crystal": 4, "unlock": ["unicorn"],         "repeatable": true,  "desc": "3D-Босс: победа открывает Юникорн!"},
+	# Столица Соларис (tier 3) — высшие ранги A и S
+	{"id": "q_solaris_siege", "city": "citadel_solaris", "rank": "A", "min_lv": 6, "title": "Осада Древнего Дракона",   "type": "boss3d",   "stage": 2, "xp": 380, "gold": 480, "ore": 7, "crystal": 6, "unlock": [],                  "repeatable": true,  "desc": "Элитный 3D-бой ранга A у стен столицы!"},
+	{"id": "q_solaris_abyss", "city": "citadel_solaris", "rank": "S", "min_lv": 7, "title": "Испытание Владыки Бездны", "type": "boss3d",   "stage": 2, "xp": 550, "gold": 750, "ore": 10,"crystal": 10,"unlock": [],                  "repeatable": true,  "desc": "Легендарный заказ ранга S для героев высшего ранга!"},
 ]
 
 const ROAD_TRIPS := {
@@ -278,6 +292,36 @@ func unlock_city(city_id: String) -> void:
 	elif city_id == "citadel_solaris":
 		mark_node_completed("ruins_3d")
 		mark_node_completed("dragon_boss")
+
+
+func get_rank_index(rank_str: String) -> int:
+	var idx := RANKS.find(rank_str)
+	return idx if idx >= 0 else 0
+
+
+func get_rank_color(rank_str: String) -> Color:
+	return RANK_COLORS.get(rank_str, Color.WHITE) as Color
+
+
+func get_party_rank() -> String:
+	return String(RANKS[clampi(party_level - 1, 0, RANKS.size() - 1)])
+
+
+func get_hero_rank(slug: String) -> String:
+	var lv: int = maxi(int(hero_levels.get(slug, 1)), party_level)
+	var wlv: int = int(weapon_levels.get(slug, 1))
+	var slv: int = int(skill_levels.get(slug, 1))
+	var bonus := (wlv - 1) / 2 + (slv - 1) / 2
+	return String(RANKS[clampi(lv - 1 + bonus, 0, RANKS.size() - 1)])
+
+
+func can_take_quest(q: Dictionary) -> bool:
+	var qid: String = String(q["id"])
+	var done := completed_quests.find(qid) >= 0
+	if done and not bool(q.get("repeatable", true)):
+		return false
+	var req_rank: String = String(q.get("rank", "F"))
+	return get_rank_index(get_party_rank()) >= get_rank_index(req_rank)
 
 
 func get_quests_for_city(city_id: String) -> Array:

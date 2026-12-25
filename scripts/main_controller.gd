@@ -285,16 +285,22 @@ func _show_characters_screen(from_title: bool) -> void:
 		chb.add_child(cvb)
 
 		var nl := Label.new()
-		nl.text = String(spec["name"]) if unlocked else "???"
-		nl.add_theme_font_size_override("font_size", 28)
+		if unlocked:
+			var hrank := GameState.get_hero_rank(slug)
+			nl.text = "[%s] %s" % [hrank, String(spec["name"])]
+			nl.add_theme_color_override("font_color", GameState.get_rank_color(hrank))
+		else:
+			nl.text = "???"
+		nl.add_theme_font_size_override("font_size", 26)
 		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cvb.add_child(nl)
 
 		var il := Label.new()
 		if unlocked:
-			il.text = "%s\nОружие +%d  •  АТК %d\nHP %d  •  Доверие %d" % [
+			il.text = "%s\nОружие +%d • Скилл %d\nАТК %d • HP %d" % [
 				String(spec["role"]), int(GameState.weapon_levels.get(slug, 1)),
-				GameState.get_hero_atk(slug), GameState.get_hero_hp(slug), int(GameState.hero_bond.get(slug, 1))
+				int(GameState.skill_levels.get(slug, 1)),
+				GameState.get_hero_atk(slug), GameState.get_hero_hp(slug)
 			]
 		else:
 			il.text = "Закрыто:\n%s" % String(spec["unlock_hint"])
@@ -710,14 +716,15 @@ func _show_town_screen(tab: int = 0) -> void:
 	top_p.add_theme_stylebox_override("panel", tsb)
 	vb.add_child(top_p)
 
+	var prank := GameState.get_party_rank()
 	var hdr := Label.new()
-	hdr.text = "🏠 %s   |   ⭐ Ур. %d (%d/%d XP)   |   💰 %d   ⛏ %d   💎 %d   🧪 %d" % [
-		town_name.to_upper(), GameState.party_level, GameState.party_xp, GameState.xp_for_next_level(),
+	hdr.text = "🏠 %s   |   🏅 Ранг %s (Ур.%d • %d/%d XP)   |   💰 %d   ⛏ %d   💎 %d   🧪 %d" % [
+		town_name.to_upper(), prank, GameState.party_level, GameState.party_xp, GameState.xp_for_next_level(),
 		GameState.gold, GameState.ore, GameState.crystal, GameState.potions
 	]
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 27)
-	hdr.add_theme_color_override("font_color", Color(1.0, 0.93, 0.56))
+	hdr.add_theme_font_size_override("font_size", 26)
+	hdr.add_theme_color_override("font_color", GameState.get_rank_color(prank))
 	top_p.add_child(hdr)
 
 	var tabs := HBoxContainer.new()
@@ -766,18 +773,19 @@ func _show_town_screen(tab: int = 0) -> void:
 			for q in quests:
 				var qd: Dictionary = q
 				var qid: String = String(qd["id"])
-				var min_lv: int = int(qd["min_lv"])
+				var qrank: String = String(qd["rank"])
 				var done := GameState.completed_quests.find(qid) >= 0
-				var can_take := GameState.party_level >= min_lv and (bool(qd["repeatable"]) or not done)
+				var can_take := GameState.can_take_quest(qd)
 				var type_tag := "🌪 Выживание" if String(qd["type"]) == "survival" else ("💬 Сюжет" if String(qd["type"]) == "story" else ("🏆 Дуэль" if String(qd["type"]) == "duel" else "⚔️ 3D-Бой"))
 				var unlock_arr: Array = qd["unlock"]
 				var hero_hint := ""
 				if not done and not unlock_arr.is_empty():
 					hero_hint = "  ★ +Героиня!"
-				var lock_hint := "  [Нужен Ур. %d]" % min_lv if GameState.party_level < min_lv else ("  ✓ Выполнено" if (done and not bool(qd["repeatable"])) else "")
+				var rank_locked := GameState.get_rank_index(GameState.get_party_rank()) < GameState.get_rank_index(qrank)
+				var lock_hint := "  [Нужен Ранг %s]" % qrank if rank_locked else ("  ✓ Выполнено" if (done and not bool(qd["repeatable"])) else "")
 				var b := _mk_btn(
 					"[Ранг %s] %s  (%s)  |  +%d XP, +%d💰%s%s" % [
-						String(qd["rank"]), String(qd["title"]), type_tag, int(qd["xp"]), int(qd["gold"]), hero_hint, lock_hint
+						qrank, String(qd["title"]), type_tag, int(qd["xp"]), int(qd["gold"]), hero_hint, lock_hint
 					],
 					Color(0.20, 0.34, 0.56) if can_take else Color(0.16, 0.16, 0.22), 1240, 76, 22
 				)
@@ -1209,7 +1217,7 @@ func _show_battle_result(victory: bool, gain_xp: int, lv_ups: int, gain_gold: in
 
 	var details := Label.new()
 	if victory:
-		var lv_txt := ("\n⭐ ПОВЫШЕНИЕ УРОВНЯ! Текущий уровень: Ур. %d!" % GameState.party_level) if lv_ups > 0 else ("\nУр. %d (%d/%d XP)" % [GameState.party_level, GameState.party_xp, GameState.xp_for_next_level()])
+		var lv_txt := ("\n🏅 ПОВЫШЕНИЕ! Ранг %s (Ур. %d)!" % [GameState.get_party_rank(), GameState.party_level]) if lv_ups > 0 else ("\n🏅 Ранг %s • Ур. %d (%d/%d XP)" % [GameState.get_party_rank(), GameState.party_level, GameState.party_xp, GameState.xp_for_next_level()])
 		var hero_txt := ""
 		if not new_heroes.is_empty():
 			hero_txt = "\n★ Новые напарницы в отряде: %s" % ", ".join(new_heroes)
