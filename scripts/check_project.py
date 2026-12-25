@@ -33,6 +33,7 @@ def check_required_files() -> None:
         "scripts/battle_survival.gd",
         "scripts/battle_duel.gd",
         "scripts/character_api_client.gd",
+        "scripts/hero_skeleton_2d.gd",
         "tests/run_tests.gd",
         ".github/workflows/build-android.yml",
         "AGENTS.md",

@@ -337,6 +337,95 @@ func _show_characters_screen(from_title: bool) -> void:
 	b_api.pressed.connect(func(): _show_api_download_screen(from_title))
 	foot.add_child(b_api)
 
+	var b_skel := _mk_btn("🦴 Skeleton2D (Рин)", Color(0.56, 0.30, 0.68), 340, 70, 26)
+	b_skel.pressed.connect(func(): _show_skeleton_preview("rin", from_title))
+	foot.add_child(b_skel)
+
+
+func _show_skeleton_preview(slug: String, from_title: bool) -> void:
+	_clear_screen()
+	_make_bg("res://assets/backgrounds/party_bg_ruins_pano.png", 0.84)
+
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 80; vb.offset_top = 36; vb.offset_right = -80; vb.offset_bottom = -36
+	vb.add_theme_constant_override("separation", 18)
+	_screen_root.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "🦴 GODOT SKELETON2D • РИН (60 FPS КОСТНАЯ АНИМАЦИЯ)"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 36)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
+	vb.add_child(hdr)
+
+	var stage_panel := Panel.new()
+	stage_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sp_sb := StyleBoxFlat.new()
+	sp_sb.bg_color = Color(0.08, 0.10, 0.17, 0.90)
+	sp_sb.border_color = Color(0.36, 0.62, 0.92, 0.80)
+	sp_sb.border_width_left = 2; sp_sb.border_width_right = 2; sp_sb.border_width_top = 2; sp_sb.border_width_bottom = 2
+	sp_sb.set_corner_radius_all(18)
+	stage_panel.add_theme_stylebox_override("panel", sp_sb)
+	vb.add_child(stage_panel)
+
+	var svc := SubViewportContainer.new()
+	svc.set_anchors_preset(Control.PRESET_CENTER)
+	svc.offset_left = -280; svc.offset_top = -280; svc.offset_right = 280; svc.offset_bottom = 280
+	svc.stretch = true
+	stage_panel.add_child(svc)
+
+	var vp := SubViewport.new()
+	vp.size = Vector2i(448, 448)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	svc.add_child(vp)
+
+	var rig_script := load("res://scripts/hero_skeleton_2d.gd")
+	var rig: Node2D = rig_script.new()
+	rig.setup(slug)
+	vp.add_child(rig)
+
+	var info := Label.new()
+	info.text = "Костей: %d  •  Анимации: idle, attack, ult, hit  •  Также работает в 3D-бою!" % rig.get_bone_count()
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_font_size_override("font_size", 22)
+	info.add_theme_color_override("font_color", Color(0.78, 0.88, 1.0))
+	vb.add_child(info)
+
+	var ctrl := HBoxContainer.new()
+	ctrl.alignment = BoxContainer.ALIGNMENT_CENTER
+	ctrl.add_theme_constant_override("separation", 14)
+	vb.add_child(ctrl)
+
+	var b_idle := _mk_btn("Idle (Дыхание)", Color(0.22, 0.50, 0.72), 230, 64, 24)
+	b_idle.pressed.connect(func(): rig.play_anim("idle"))
+	ctrl.add_child(b_idle)
+
+	var b_atk := _mk_btn("Attack (Удар)", Color(0.76, 0.34, 0.24), 230, 64, 24)
+	b_atk.pressed.connect(func(): rig.play_anim("attack"))
+	ctrl.add_child(b_atk)
+
+	var b_ult := _mk_btn("Ult (Ульта)", Color(0.84, 0.56, 0.16), 220, 64, 24)
+	b_ult.pressed.connect(func(): rig.play_anim("ult"))
+	ctrl.add_child(b_ult)
+
+	var b_hit := _mk_btn("Hit (Урон)", Color(0.56, 0.24, 0.36), 200, 64, 24)
+	b_hit.pressed.connect(func(): rig.play_anim("hit"))
+	ctrl.add_child(b_hit)
+
+	var b_bones := _mk_btn("Кости: ВЫКЛ", Color(0.28, 0.36, 0.52), 230, 64, 24)
+	b_bones.pressed.connect(func():
+		rig.show_bones = not rig.show_bones
+		b_bones.text = "Кости: ВКЛ" if rig.show_bones else "Кости: ВЫКЛ"
+		rig.queue_redraw()
+	)
+	ctrl.add_child(b_bones)
+
+	var b_back := _mk_btn("Назад", Color(0.42, 0.26, 0.30), 200, 64, 24)
+	b_back.pressed.connect(func(): _show_characters_screen(from_title))
+	ctrl.add_child(b_back)
+
 
 func _show_api_download_screen(from_title: bool) -> void:
 	_clear_screen()
