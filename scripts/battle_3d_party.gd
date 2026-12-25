@@ -3,10 +3,26 @@ extends Node3D
 signal battle_finished(victory: bool, rewards: Dictionary)
 
 const STAGES := [
-	{"name": "Древние руины",  "bg": "res://assets/backgrounds/party_bg_ruins_pano.png",  "floor": "res://assets/floors/floor_ruins.png",  "part_col": Color(0.55, 0.95, 1.00, 0.85)},
-	{"name": "Тёмный лес",     "bg": "res://assets/backgrounds/party_bg_forest_pano.png", "floor": "res://assets/floors/floor_forest.png", "part_col": Color(1.00, 0.95, 0.58, 0.85)},
-	{"name": "Логово Стража",  "bg": "res://assets/backgrounds/party_bg_dragon_pano.png", "floor": "res://assets/floors/floor_dragon.png", "part_col": Color(1.00, 0.52, 0.22, 0.90)},
+	{"name": "Древние руины",   "bg": "res://assets/backgrounds/party_bg_ruins_pano.png",         "floor": "res://assets/floors/floor_ruins.png",         "part_col": Color(0.55, 0.95, 1.00, 0.85), "enemies": ["slime", "golem", "bat"]},
+	{"name": "Тёмный лес",      "bg": "res://assets/backgrounds/party_bg_forest_pano.png",        "floor": "res://assets/floors/floor_forest.png",        "part_col": Color(1.00, 0.95, 0.58, 0.85), "enemies": ["slime", "wolf", "bat"]},
+	{"name": "Логово Стража",   "bg": "res://assets/backgrounds/party_bg_dragon_pano.png",        "floor": "res://assets/floors/floor_dragon.png",        "part_col": Color(1.00, 0.52, 0.22, 0.90), "enemies": ["orc", "golem", "wyvern"]},
+	{"name": "Гоблинская роща", "bg": "res://assets/backgrounds/party_bg_goblin_camp_pano.png",   "floor": "res://assets/floors/floor_goblin_camp.png",   "part_col": Color(1.00, 0.82, 0.42, 0.85), "enemies": ["goblin", "goblin", "wolf"]},
+	{"name": "Паучий овраг",    "bg": "res://assets/backgrounds/party_bg_spider_ravine_pano.png", "floor": "res://assets/floors/floor_spider_ravine.png", "part_col": Color(0.52, 0.98, 0.65, 0.85), "enemies": ["spider", "spider", "bat"]},
+	{"name": "Забытый склеп",   "bg": "res://assets/backgrounds/party_bg_crypt_pano.png",         "floor": "res://assets/floors/floor_crypt.png",         "part_col": Color(0.45, 0.86, 1.00, 0.88), "enemies": ["skeleton", "skeleton", "bat"]},
+	{"name": "Болото Туманов",  "bg": "res://assets/backgrounds/party_bg_swamp_pano.png",         "floor": "res://assets/floors/floor_swamp.png",         "part_col": Color(0.42, 0.92, 0.88, 0.85), "enemies": ["spider", "orc", "slime"]},
 ]
+
+const MONSTER_DB := {
+	"slime":    {"name": "Слайм",   "base": "monster_slime_side",    "fly": 0.0,  "height": 1.38, "atb_rate": 0.18, "hp": 240.0},
+	"golem":    {"name": "Голем",   "base": "monster_golem_side",    "fly": 0.0,  "height": 2.15, "atb_rate": 0.12, "hp": 420.0},
+	"bat":      {"name": "Мышь",    "base": "monster_bat_side",      "fly": 1.15, "height": 1.25, "atb_rate": 0.22, "hp": 220.0},
+	"goblin":   {"name": "Гоблин",  "base": "monster_goblin_side",   "fly": 0.0,  "height": 1.55, "atb_rate": 0.24, "hp": 260.0},
+	"spider":   {"name": "Паук",    "base": "monster_spider_side",   "fly": 0.0,  "height": 1.50, "atb_rate": 0.23, "hp": 280.0},
+	"wolf":     {"name": "Волк",    "base": "monster_wolf_side",     "fly": 0.0,  "height": 1.65, "atb_rate": 0.27, "hp": 300.0},
+	"skeleton": {"name": "Скелет",  "base": "monster_skeleton_side", "fly": 0.0,  "height": 1.85, "atb_rate": 0.19, "hp": 340.0},
+	"orc":      {"name": "Орк",     "base": "monster_orc_side",      "fly": 0.0,  "height": 2.10, "atb_rate": 0.15, "hp": 440.0},
+	"wyvern":   {"name": "Виверна", "base": "monster_wyvern_side",   "fly": 1.05, "height": 2.05, "atb_rate": 0.21, "hp": 460.0},
+}
 
 const HERO_SLOTS_3D := [
 	Vector3(1.65, 0.0, -0.95),
@@ -14,10 +30,10 @@ const HERO_SLOTS_3D := [
 	Vector3(3.95, 0.0, -0.35),
 ]
 
-const ENEMY_SLOTS_3D := [
-	{"name": "Слайм",  "base": "monster_slime_side", "pos": Vector3(-3.70, 0.0, -0.45), "fly": 0.0,  "height": 1.40, "atb_rate": 0.18, "hp": 260.0},
-	{"name": "Голем",  "base": "monster_golem_side", "pos": Vector3(-2.10, 0.0,  0.60), "fly": 0.0,  "height": 2.15, "atb_rate": 0.12, "hp": 420.0},
-	{"name": "Мышь",   "base": "monster_bat_side",   "pos": Vector3(-2.95, 0.0, -1.05), "fly": 1.15, "height": 1.25, "atb_rate": 0.22, "hp": 230.0},
+const ENEMY_POS_3D := [
+	Vector3(-3.70, 0.0, -0.45),
+	Vector3(-2.10, 0.0,  0.60),
+	Vector3(-2.95, 0.0, -1.05),
 ]
 
 var stage_idx: int = 0
@@ -293,9 +309,12 @@ func _spawn_heroes() -> void:
 
 func _spawn_enemies() -> void:
 	var hp_mult := 1.75 if is_boss else 1.0
-	for i in ENEMY_SLOTS_3D.size():
-		var d: Dictionary = ENEMY_SLOTS_3D[i]
-		var base_pos: Vector3 = d["pos"]
+	var st: Dictionary = STAGES[stage_idx]
+	var enemy_keys: Array = st["enemies"]
+	for i in min(enemy_keys.size(), ENEMY_POS_3D.size()):
+		var mkey: String = String(enemy_keys[i])
+		var d: Dictionary = MONSTER_DB[mkey]
+		var base_pos: Vector3 = ENEMY_POS_3D[i]
 		var fly := float(d["fly"])
 		var tex := load("res://assets/sprites/%s.png" % d["base"]) as Texture2D
 		var th := float(d["height"]) * (1.28 if (is_boss and i == 1) else 1.0)
