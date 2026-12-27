@@ -1,5 +1,7 @@
 extends Node
 
+const APP_VERSION := "0.4.2"
+
 const HERO_DB := {
 	"rin":     {"slug": "rin",     "name": "Рин",     "role": "Огонь • Маг AoE",     "weapon": "Посох Пламени",   "foot_y": 194.0, "atb_rate": 0.27, "atk_dur": 0.64, "idle_fps": 7.4, "spd": "Средн.", "atk": 38, "hp": 220, "color": Color(1.00, 0.42, 0.30), "ult": "БАГРОВЫЙ ВЗРЫВ!",      "unlock_hint": "Стартовая героиня"},
 	"mila":    {"slug": "mila",    "name": "Мила",    "role": "Ветер • Поддержка",   "weapon": "Поднос Таверны",  "foot_y": 183.0, "atb_rate": 0.34, "atk_dur": 0.56, "idle_fps": 8.0, "spd": "Быстр.", "atk": 30, "hp": 215, "color": Color(0.45, 0.92, 0.62), "ult": "ФИРМЕННЫЙ ОБЕД!",      "unlock_hint": "Квест ранга F (Опушка)"},

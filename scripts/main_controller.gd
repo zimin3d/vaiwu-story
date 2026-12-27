@@ -5,11 +5,16 @@ const BattleSurvivalScript := preload("res://scripts/battle_survival.gd")
 const BattleDuelScript := preload("res://scripts/battle_duel.gd")
 const BattleTacticalScript := preload("res://scripts/battle_tactical.gd")
 const CharacterApiScript := preload("res://scripts/character_api_client.gd")
+const AppUpdaterScript := preload("res://scripts/app_updater.gd")
 
 var _ui: CanvasLayer
 var _screen_root: Control
 var _battle_holder: Node
 var _api_client: Node
+var _updater: Node
+var _update_info: Dictionary = {}
+var _current_screen_tag: String = ""
+var _update_from_title: bool = true
 var _active_battle: Node = null
 var _active_node_id: String = ""
 var _selected_map_node_id: String = "village_oak"
@@ -36,6 +41,10 @@ func _ready() -> void:
 	_api_client.catalog_loaded.connect(_on_api_catalog_loaded)
 	_api_client.character_downloaded.connect(_on_api_char_downloaded)
 
+	_updater = AppUpdaterScript.new()
+	add_child(_updater)
+	_updater.update_checked.connect(_on_update_checked)
+
 	_ui = CanvasLayer.new()
 	add_child(_ui)
 
@@ -44,9 +53,11 @@ func _ready() -> void:
 	_ui.add_child(_screen_root)
 
 	_show_title_screen()
+	_updater.check_for_updates(GameState.APP_VERSION)
 
 
 func _clear_screen() -> void:
+	_current_screen_tag = ""
 	for c in _screen_root.get_children():
 		c.queue_free()
 
@@ -92,6 +103,7 @@ func _mk_btn(text: String, col: Color, w: float = 360.0, h: float = 76.0, font_s
 # ============================================================================
 func _show_title_screen() -> void:
 	_clear_screen()
+	_current_screen_tag = "title"
 	_make_bg("res://assets/backgrounds/party_bg_ruins_pano.png", 0.42)
 
 	var hb := HBoxContainer.new()
@@ -113,8 +125,8 @@ func _show_title_screen() -> void:
 	left.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Глава 1: Путь Оукхейвена  •  Аниме-RPG"
-	sub.add_theme_font_size_override("font_size", 28)
+	sub.text = "Глава 1: Путь Оукхейвена  •  Аниме-RPG  •  v%s" % GameState.APP_VERSION
+	sub.add_theme_font_size_override("font_size", 26)
 	sub.add_theme_color_override("font_color", Color(0.82, 0.88, 1.0))
 	left.add_child(sub)
 
@@ -146,9 +158,15 @@ func _show_title_screen() -> void:
 	btn_chars.pressed.connect(func(): _show_characters_screen(true))
 	left.add_child(btn_chars)
 
-	var btn_set := _mk_btn("Настройки", Color(0.26, 0.28, 0.38), 440, 70, 26)
+	var btn_set := _mk_btn("Настройки", Color(0.26, 0.28, 0.38), 440, 68, 26)
 	btn_set.pressed.connect(func(): _show_settings_screen(true))
 	left.add_child(btn_set)
+
+	var has_upd := bool(_update_info.get("has_update", false))
+	var upd_txt := ("⬆️ Доступно обновление %s!" % String(_update_info.get("latest_version", ""))) if has_upd else ("🔄 Обновления (v%s)" % GameState.APP_VERSION)
+	var btn_upd := _mk_btn(upd_txt, Color(0.86, 0.56, 0.12) if has_upd else Color(0.18, 0.34, 0.46), 440, 64, 24)
+	btn_upd.pressed.connect(func(): _show_update_screen(true))
+	left.add_child(btn_upd)
 
 	var right := TextureRect.new()
 	right.texture = load("res://assets/sprites/sprite_rin_battle_idle_00.png") as Texture2D
@@ -572,12 +590,121 @@ func _show_settings_screen(from_title: bool) -> void:
 	)
 	vb.add_child(auto_btn)
 
+	var upd_btn := _mk_btn("🔄 Проверить обновления игры (v%s)" % GameState.APP_VERSION, Color(0.22, 0.44, 0.66), 680, 78, 28)
+	upd_btn.pressed.connect(func(): _show_update_screen(from_title))
+	vb.add_child(upd_btn)
+
 	var back := _mk_btn("Назад", Color(0.42, 0.26, 0.30), 680, 74, 28)
 	back.pressed.connect(func():
 		if from_title: _show_title_screen()
 		else: _show_world_map()
 	)
 	vb.add_child(back)
+
+
+func _on_update_checked(info: Dictionary) -> void:
+	_update_info = info
+	if _current_screen_tag == "title":
+		_show_title_screen()
+	elif _current_screen_tag == "update":
+		_show_update_screen(_update_from_title)
+
+
+func _show_update_screen(from_title: bool) -> void:
+	_clear_screen()
+	_current_screen_tag = "update"
+	_update_from_title = from_title
+	_make_bg("res://assets/backgrounds/party_bg_ruins_pano.png", 0.84)
+
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 120; vb.offset_top = 48; vb.offset_right = -120; vb.offset_bottom = -48
+	vb.add_theme_constant_override("separation", 18)
+	_screen_root.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "🔄 ОБНОВЛЕНИЕ VAIWU STORY (GITHUB RELEASES)"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 38)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
+	vb.add_child(hdr)
+
+	var card := PanelContainer.new()
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var csb := StyleBoxFlat.new()
+	csb.bg_color = Color(0.07, 0.09, 0.16, 0.92)
+	csb.border_color = Color(0.38, 0.68, 0.96, 0.85)
+	csb.border_width_left = 2; csb.border_width_right = 2; csb.border_width_top = 2; csb.border_width_bottom = 2
+	csb.set_corner_radius_all(18)
+	csb.content_margin_left = 28; csb.content_margin_right = 28; csb.content_margin_top = 22; csb.content_margin_bottom = 22
+	card.add_theme_stylebox_override("panel", csb)
+	vb.add_child(card)
+
+	var cvb := VBoxContainer.new()
+	cvb.add_theme_constant_override("separation", 14)
+	card.add_child(cvb)
+
+	var status_lbl := Label.new()
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	status_lbl.add_theme_font_size_override("font_size", 28)
+	var has_upd := bool(_update_info.get("has_update", false))
+	var ok_flag := bool(_update_info.get("ok", false))
+	var dl_url: String = String(_update_info.get("download_url", ""))
+	if _update_info.is_empty():
+		status_lbl.text = "Текущая версия: v%s\nНажми «Проверить сейчас», чтобы узнать о новых релизах." % GameState.APP_VERSION
+		status_lbl.add_theme_color_override("font_color", Color(0.86, 0.92, 1.0))
+	elif not ok_flag:
+		status_lbl.text = "Текущая версия: v%s\n⚠️ %s" % [GameState.APP_VERSION, String(_update_info.get("error", "Ошибка проверки."))]
+		status_lbl.add_theme_color_override("font_color", Color(1.0, 0.62, 0.48))
+	elif has_upd:
+		var sz_mb := float(_update_info.get("size_mb", 0.0))
+		var sz_str := (" (%.1f МБ)" % sz_mb) if sz_mb > 0.1 else ""
+		status_lbl.text = "🎉 Доступна новая версия %s%s! (Установлена v%s)" % [String(_update_info.get("latest_version", "")), sz_str, GameState.APP_VERSION]
+		status_lbl.add_theme_color_override("font_color", Color(0.45, 0.98, 0.58))
+	else:
+		status_lbl.text = "✅ У тебя установлена самая свежая версия: v%s (на GitHub: %s)" % [GameState.APP_VERSION, String(_update_info.get("latest_version", "v" + GameState.APP_VERSION))]
+		status_lbl.add_theme_color_override("font_color", Color(0.55, 0.92, 1.0))
+	cvb.add_child(status_lbl)
+
+	var nscroll := ScrollContainer.new()
+	nscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cvb.add_child(nscroll)
+
+	var notes_lbl := Label.new()
+	notes_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notes_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	notes_lbl.add_theme_font_size_override("font_size", 22)
+	notes_lbl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96))
+	notes_lbl.text = String(_update_info.get("notes", "Сохранения игры сохраняются при обновлении поверх версии v0.4.2+!"))
+	nscroll.add_child(notes_lbl)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 18)
+	vb.add_child(row)
+
+	var b_chk := _mk_btn("🔄 Проверить сейчас", Color(0.22, 0.44, 0.72), 340, 76, 26)
+	b_chk.pressed.connect(func():
+		status_lbl.text = "Проверяем GitHub Releases..."
+		_updater.check_for_updates(GameState.APP_VERSION)
+	)
+	row.add_child(b_chk)
+
+	var b_dl := _mk_btn("⬇️ Скачать и обновить APK", Color(0.18, 0.62, 0.36), 440, 76, 26)
+	b_dl.disabled = dl_url.is_empty()
+	b_dl.pressed.connect(func():
+		if _updater.open_download(dl_url):
+			status_lbl.text = "⬇️ Загрузка APK запущена в браузере/загрузчике Android. Нажми на скачанный файл для установки!"
+	)
+	row.add_child(b_dl)
+
+	var b_back := _mk_btn("Назад", Color(0.42, 0.26, 0.30), 220, 76, 26)
+	b_back.pressed.connect(func():
+		if from_title: _show_title_screen()
+		else: _show_settings_screen(false)
+	)
+	row.add_child(b_back)
 
 
 # ============================================================================

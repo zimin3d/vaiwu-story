@@ -29,7 +29,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configure Godot templates, Java SDK, and debug keystore
+      - name: Configure Godot templates, Java SDK, and persistent keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           mkdir -p "$HOME/.local/share/godot" "$HOME/.config/godot"
           if [ -d "/root/.local/share/godot/export_templates" ] && [ ! -e "$HOME/.local/share/godot/export_templates" ]; then
@@ -37,7 +39,20 @@ jobs:
           fi
           JAVA_HOME_PATH=$(dirname "$(dirname "$(readlink -f "$(which javac)")")")
           ANDROID_SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
-          keytool -genkey -v -keystore "$HOME/debug.keystore" -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$HOME/debug.keystore"
+            echo "Loaded persistent signing keystore from secret."
+          else
+            keytool -genkey -v -keystore "$HOME/debug.keystore" -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          VER_CODE=$((GITHUB_RUN_NUMBER + 10))
+          VER_NAME="${GITHUB_REF_NAME#v}"
+          if [[ ! "$VER_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VER_NAME=$(grep -oE 'APP_VERSION := "[0-9]+\.[0-9]+\.[0-9]+"' scripts/game_state.gd | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "0.4.2")
+          fi
+          sed -i "s|^version/code=.*|version/code=${VER_CODE}|" export_presets.cfg
+          sed -i "s|^version/name=.*|version/name=\"${VER_NAME}\"|" export_presets.cfg
+          echo "Exporting Android APK version ${VER_NAME} (versionCode ${VER_CODE})"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
           [resource]

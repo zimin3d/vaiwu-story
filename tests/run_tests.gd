@@ -2,6 +2,7 @@ extends SceneTree
 
 const GameStateScript := preload("res://scripts/game_state.gd")
 const ApiClientScript := preload("res://scripts/character_api_client.gd")
+const AppUpdaterScript := preload("res://scripts/app_updater.gd")
 const HeroSkeleton2DScript := preload("res://scripts/hero_skeleton_2d.gd")
 
 var _passed := 0
@@ -24,6 +25,7 @@ func _init() -> void:
 	_test_town_tiers_and_economy()
 	_test_save_and_load_roundtrip()
 	_test_api_security_validation()
+	_test_app_updater()
 	_test_hero_skeleton_2d()
 	_test_required_assets_exist()
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
@@ -186,6 +188,19 @@ func _test_required_assets_exist() -> void:
 	]
 	for p in required:
 		_assert(FileAccess.file_exists(p), "Asset exists: %s" % p)
+
+
+func _test_app_updater() -> void:
+	_assert(AppUpdaterScript.is_newer_version("v0.5.0", "0.4.2"), "v0.5.0 is newer than 0.4.2")
+	_assert(AppUpdaterScript.is_newer_version("v0.4.3", "0.4.2"), "v0.4.3 is newer than 0.4.2")
+	_assert(not AppUpdaterScript.is_newer_version("v0.4.2", "0.4.2"), "v0.4.2 is not newer than 0.4.2")
+	_assert(not AppUpdaterScript.is_newer_version("v0.4.1", "0.4.2"), "v0.4.1 is not newer than 0.4.2")
+	_assert(AppUpdaterScript.is_trusted_download_url("https://github.com/zimin3d/vaiwu-story/releases/download/v0.5.0/vaiwu-story.apk"), "Accepts official GitHub release APK URL")
+	_assert(not AppUpdaterScript.is_trusted_download_url("https://evil.example.com/fake.apk"), "Rejects untrusted APK download host")
+	var sample := '{"tag_name":"v0.5.0","html_url":"https://github.com/zimin3d/vaiwu-story/releases/tag/v0.5.0","body":"New chapter!","assets":[{"name":"vaiwu-story.apk","size":52428800,"browser_download_url":"https://github.com/zimin3d/vaiwu-story/releases/download/v0.5.0/vaiwu-story.apk"}]}'
+	var info: Dictionary = AppUpdaterScript.parse_release_payload(sample, "0.4.2")
+	_assert(bool(info["ok"]) and bool(info["has_update"]), "Parses valid GitHub release JSON and detects newer version")
+	_assert(String(info["download_url"]).ends_with("vaiwu-story.apk"), "Extracts direct APK download URL")
 
 
 func _test_hero_skeleton_2d() -> void:
