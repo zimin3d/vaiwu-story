@@ -42,7 +42,7 @@ powershell -ExecutionPolicy Bypass -File scripts/deepseek_review.ps1 -BaseBranch
 ### Шаг 4. Приёмка и мёрж (Antigravity)
 1. Проверяет `scripts/verify.ps1` и прохождение CI (`Build Vaiwu Story APK`).
 2. При UI/геймплейных изменениях ставит APK на планшет по `adb` и снимает скриншот для визуальной проверки.
-3. Мержит ветку в `main`, обновляет статус задачи на `DONE` в `TASKS.md` и удаляет временный worktree одной командой:
+3. Мержит ветку в `main` и удаляет временный worktree одной командой (затем обновляет статус задачи на `DONE` в `TASKS.md` и пушит `main`):
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts/merge_task.ps1 -TaskId T-01 -Summary "<краткое описание>"
    git push origin main

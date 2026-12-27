@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Static Quality Gate for Vaiwu Story (runs locally without Godot and in CI)."""
 
+import json
 import os
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -107,9 +109,44 @@ def check_script_encodings() -> None:
             fail(f"{rel}: .bat file must use CRLF line endings")
 
 
+def check_skeleton_assets() -> None:
+    skel_root = ROOT / "assets/skeleton"
+    if not skel_root.is_dir():
+        return
+    for hero_dir in sorted(skel_root.iterdir()):
+        if not hero_dir.is_dir():
+            continue
+        meta_path = hero_dir / "rig_meta.json"
+        if not meta_path.is_file():
+            fail(f"Missing rig_meta.json in {hero_dir.relative_to(ROOT).as_posix()}")
+            continue
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            fail(f"Invalid JSON in {meta_path.relative_to(ROOT).as_posix()}: {exc}")
+            continue
+        parts = meta.get("parts") if isinstance(meta.get("parts"), dict) else meta
+        for pname, pinfo in parts.items():
+            if not isinstance(pinfo, dict) or "size" not in pinfo:
+                continue
+            png_path = hero_dir / f"{pname}.png"
+            if not png_path.is_file():
+                fail(f"Missing skeleton part PNG: {png_path.relative_to(ROOT).as_posix()}")
+                continue
+            raw = png_path.read_bytes()
+            if raw[:8] != PNG_SIG or len(raw) < 24:
+                fail(f"Invalid PNG in skeleton part: {png_path.relative_to(ROOT).as_posix()}")
+                continue
+            pw, ph = struct.unpack(">II", raw[16:24])
+            ew, eh = int(pinfo["size"][0]), int(pinfo["size"][1])
+            if (pw, ph) != (ew, eh):
+                fail(f"Size mismatch for {png_path.relative_to(ROOT).as_posix()}: actual {pw}x{ph} != rig_meta {ew}x{eh}")
+
+
 def main() -> int:
     check_required_files()
     check_hero_assets()
+    check_skeleton_assets()
     check_gdscript_files()
     check_script_encodings()
 
