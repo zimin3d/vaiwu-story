@@ -163,7 +163,7 @@ func _show_title_screen() -> void:
 	left.add_child(btn_set)
 
 	var has_upd := bool(_update_info.get("has_update", false))
-	var upd_txt := ("⬆️ Доступно обновление %s!" % String(_update_info.get("latest_version", ""))) if has_upd else ("🔄 Обновления (v%s)" % GameState.APP_VERSION)
+	var upd_txt := ("Доступно обновление %s!" % String(_update_info.get("latest_version", ""))) if has_upd else ("Обновления (v%s)" % GameState.APP_VERSION)
 	var btn_upd := _mk_btn(upd_txt, Color(0.86, 0.56, 0.12) if has_upd else Color(0.18, 0.34, 0.46), 440, 64, 24)
 	btn_upd.pressed.connect(func(): _show_update_screen(true))
 	left.add_child(btn_upd)
@@ -590,7 +590,7 @@ func _show_settings_screen(from_title: bool) -> void:
 	)
 	vb.add_child(auto_btn)
 
-	var upd_btn := _mk_btn("🔄 Проверить обновления игры (v%s)" % GameState.APP_VERSION, Color(0.22, 0.44, 0.66), 680, 78, 28)
+	var upd_btn := _mk_btn("Проверить обновления игры (v%s)" % GameState.APP_VERSION, Color(0.22, 0.44, 0.66), 680, 78, 28)
 	upd_btn.pressed.connect(func(): _show_update_screen(from_title))
 	vb.add_child(upd_btn)
 
@@ -623,9 +623,9 @@ func _show_update_screen(from_title: bool) -> void:
 	_screen_root.add_child(vb)
 
 	var hdr := Label.new()
-	hdr.text = "🔄 ОБНОВЛЕНИЕ VAIWU STORY (GITHUB RELEASES)"
+	hdr.text = "ОБНОВЛЕНИЕ VAIWU STORY (GITHUB RELEASES)"
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 38)
+	hdr.add_theme_font_size_override("font_size", 36)
 	hdr.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
 	vb.add_child(hdr)
 
@@ -654,15 +654,15 @@ func _show_update_screen(from_title: bool) -> void:
 		status_lbl.text = "Текущая версия: v%s\nНажми «Проверить сейчас», чтобы узнать о новых релизах." % GameState.APP_VERSION
 		status_lbl.add_theme_color_override("font_color", Color(0.86, 0.92, 1.0))
 	elif not ok_flag:
-		status_lbl.text = "Текущая версия: v%s\n⚠️ %s" % [GameState.APP_VERSION, String(_update_info.get("error", "Ошибка проверки."))]
+		status_lbl.text = "Текущая версия: v%s\nОшибка: %s" % [GameState.APP_VERSION, String(_update_info.get("error", "Ошибка проверки."))]
 		status_lbl.add_theme_color_override("font_color", Color(1.0, 0.62, 0.48))
 	elif has_upd:
 		var sz_mb := float(_update_info.get("size_mb", 0.0))
 		var sz_str := (" (%.1f МБ)" % sz_mb) if sz_mb > 0.1 else ""
-		status_lbl.text = "🎉 Доступна новая версия %s%s! (Установлена v%s)" % [String(_update_info.get("latest_version", "")), sz_str, GameState.APP_VERSION]
+		status_lbl.text = "★ Доступна новая версия %s%s! (Установлена v%s)" % [String(_update_info.get("latest_version", "")), sz_str, GameState.APP_VERSION]
 		status_lbl.add_theme_color_override("font_color", Color(0.45, 0.98, 0.58))
 	else:
-		status_lbl.text = "✅ У тебя установлена самая свежая версия: v%s (на GitHub: %s)" % [GameState.APP_VERSION, String(_update_info.get("latest_version", "v" + GameState.APP_VERSION))]
+		status_lbl.text = "✓ У тебя установлена самая свежая версия: v%s (на GitHub: %s)" % [GameState.APP_VERSION, String(_update_info.get("latest_version", "v" + GameState.APP_VERSION))]
 		status_lbl.add_theme_color_override("font_color", Color(0.55, 0.92, 1.0))
 	cvb.add_child(status_lbl)
 
@@ -684,22 +684,22 @@ func _show_update_screen(from_title: bool) -> void:
 	row.add_theme_constant_override("separation", 18)
 	vb.add_child(row)
 
-	var b_chk := _mk_btn("🔄 Проверить сейчас", Color(0.22, 0.44, 0.72), 340, 76, 26)
+	var b_chk := _mk_btn("Проверить сейчас", Color(0.22, 0.44, 0.72), 300, 74, 24)
 	b_chk.pressed.connect(func():
 		status_lbl.text = "Проверяем GitHub Releases..."
 		_updater.check_for_updates(GameState.APP_VERSION)
 	)
 	row.add_child(b_chk)
 
-	var b_dl := _mk_btn("⬇️ Скачать и обновить APK", Color(0.18, 0.62, 0.36), 440, 76, 26)
-	b_dl.disabled = dl_url.is_empty()
+	var effective_url := dl_url if not dl_url.is_empty() else AppUpdaterScript.RELEASES_PAGE_URL
+	var b_dl := _mk_btn("Скачать и обновить APK" if has_upd else "Открыть GitHub Releases", Color(0.18, 0.62, 0.36) if has_upd else Color(0.26, 0.42, 0.54), 380, 74, 24)
 	b_dl.pressed.connect(func():
-		if _updater.open_download(dl_url):
-			status_lbl.text = "⬇️ Загрузка APK запущена в браузере/загрузчике Android. Нажми на скачанный файл для установки!"
+		if _updater.open_download(effective_url):
+			status_lbl.text = "Загрузка APK запущена в браузере/загрузчике Android. Нажми на скачанный файл для установки!"
 	)
 	row.add_child(b_dl)
 
-	var b_back := _mk_btn("Назад", Color(0.42, 0.26, 0.30), 220, 76, 26)
+	var b_back := _mk_btn("Назад", Color(0.42, 0.26, 0.30), 200, 74, 24)
 	b_back.pressed.connect(func():
 		if from_title: _show_title_screen()
 		else: _show_settings_screen(false)

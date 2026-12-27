@@ -48,6 +48,16 @@ def check_required_files() -> None:
         if not (ROOT / rel).is_file():
             fail(f"Missing required project file: {rel}")
 
+    ep = ROOT / "export_presets.cfg"
+    if ep.is_file():
+        ep_txt = ep.read_text(encoding="utf-8")
+        if "permissions/internet=true" not in ep_txt:
+            fail("export_presets.cfg must set permissions/internet=true for in-app updater and API client")
+        for icon_rel in ("assets/icon/app_icon_512.png", "assets/icon/app_icon_192.png", "assets/icon/adaptive_fg_432.png", "assets/icon/adaptive_bg_432.png"):
+            ip = ROOT / icon_rel
+            if not ip.is_file() or ip.read_bytes()[:8] != PNG_SIG:
+                fail(f"Missing or invalid launcher icon PNG: {icon_rel}")
+
 
 def check_hero_assets() -> None:
     for slug in HEROES:

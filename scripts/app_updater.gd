@@ -121,7 +121,8 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		last_info = {
 			"ok": false,
 			"has_update": false,
-			"error": "Нет связи с GitHub (HTTP %d). Проверь интернет." % response_code,
+			"download_url": RELEASES_PAGE_URL,
+			"error": "Нет связи с GitHub (result=%d, HTTP %d). Проверь интернет." % [result, response_code],
 		}
 		update_checked.emit(last_info)
 		return
