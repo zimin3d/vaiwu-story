@@ -32,6 +32,7 @@ def check_required_files() -> None:
         "scripts/battle_3d_party.gd",
         "scripts/battle_survival.gd",
         "scripts/battle_duel.gd",
+        "scripts/battle_tactical.gd",
         "scripts/character_api_client.gd",
         "scripts/hero_skeleton_2d.gd",
         "tests/run_tests.gd",

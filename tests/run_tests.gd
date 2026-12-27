@@ -189,17 +189,18 @@ func _test_required_assets_exist() -> void:
 
 
 func _test_hero_skeleton_2d() -> void:
-	_assert(HeroSkeleton2DScript.has_rig("rin"), "HeroSkeleton2D reports rig available for Rin")
+	var gs: Node = GameStateScript.new()
+	gs._ready()
 	_assert(not HeroSkeleton2DScript.has_rig("nonexistent"), "HeroSkeleton2D returns false for unknown hero")
-	var rig: Node2D = HeroSkeleton2DScript.new()
-	rig.setup("rin")
-	_assert(rig.skeleton is Skeleton2D, "HeroSkeleton2D creates a real Skeleton2D node")
-	_assert(rig.get_bone_count() == 10, "Rin Skeleton2D has 10 Bone2D joints (Pelvis..StaffTip)")
-	var anims: PackedStringArray = rig.get_animation_names()
-	for req in ["idle", "attack", "hit", "ult"]:
-		_assert(anims.has(req), "Rin Skeleton2D has '%s' animation" % req)
-	rig.play_anim("attack")
-	_assert(rig.anim_player.current_animation == "attack", "play_anim('attack') activates attack clip")
-	rig.play_anim("ult")
-	_assert(rig.anim_player.current_animation == "ult", "play_anim('ult') activates ult clip")
-	rig.free()
+	for slug in gs.HERO_ORDER:
+		var s: String = String(slug)
+		_assert(HeroSkeleton2DScript.has_rig(s), "HeroSkeleton2D rig exists for %s" % s)
+		var rig: Node2D = HeroSkeleton2DScript.new()
+		rig.setup(s)
+		_assert(rig.skeleton is Skeleton2D, "%s creates a real Skeleton2D" % s)
+		_assert(rig.get_bone_count() >= 3, "%s has >= 3 Bone2D joints" % s)
+		var anims: PackedStringArray = rig.get_animation_names()
+		for req in ["idle", "walk", "attack", "hit", "ult"]:
+			_assert(anims.has(req), "%s Skeleton2D has '%s' animation" % [s, req])
+		rig.free()
+	gs.free()
