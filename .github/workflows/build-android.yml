@@ -40,16 +40,17 @@ jobs:
           JAVA_HOME_PATH=$(dirname "$(dirname "$(readlink -f "$(which javac)")")")
           ANDROID_SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$HOME/debug.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$HOME/debug.keystore"
             echo "Loaded persistent signing keystore from secret."
           else
             keytool -genkey -v -keystore "$HOME/debug.keystore" -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
           fi
           VER_CODE=$((GITHUB_RUN_NUMBER + 10))
           VER_NAME="${GITHUB_REF_NAME#v}"
-          if [[ ! "$VER_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            VER_NAME=$(grep -oE 'APP_VERSION := "[0-9]+\.[0-9]+\.[0-9]+"' scripts/game_state.gd | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "0.4.2")
-          fi
+          case "$VER_NAME" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) VER_NAME=$(grep -oE 'APP_VERSION := "[0-9]+\.[0-9]+\.[0-9]+"' scripts/game_state.gd | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "0.4.2") ;;
+          esac
           sed -i "s|^version/code=.*|version/code=${VER_CODE}|" export_presets.cfg
           sed -i "s|^version/name=.*|version/name=\"${VER_NAME}\"|" export_presets.cfg
           echo "Exporting Android APK version ${VER_NAME} (versionCode ${VER_CODE})"
