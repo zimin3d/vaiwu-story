@@ -6,7 +6,7 @@ const HeroSkeleton2DScript := preload("res://scripts/hero_skeleton_2d.gd")
 
 const COLS := 6
 const ROWS := 4
-const RANGED_SLUGS := ["rin", "rika", "clover", "vesper", "aoi", "yuki", "unicorn"]
+const RANGED_SLUGS := ["rin", "rika", "clover", "vesper", "aoi", "yuki", "unicorn", "kaira", "mora", "elvira"]
 
 var party_slugs: Array[String] = ["rin"]
 var _round_num: int = 1

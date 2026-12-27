@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
-HEROES = ["rin", "mila", "tara", "clover", "rika", "akane", "hina", "vesper", "yuki", "aoi", "unicorn", "kolobok"]
+HEROES = ["rin", "mila", "tara", "clover", "rika", "akane", "hina", "vesper", "yuki", "aoi", "unicorn", "kolobok", "kaira", "freya", "mora", "nyx", "seraphina", "elvira"]
 
 errors: list[str] = []
 warnings: list[str] = []

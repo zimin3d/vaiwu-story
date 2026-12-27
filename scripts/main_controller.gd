@@ -338,7 +338,7 @@ func _show_characters_screen(from_title: bool) -> void:
 	b_api.pressed.connect(func(): _show_api_download_screen(from_title))
 	foot.add_child(b_api)
 
-	var b_skel := _mk_btn("🦴 Skeleton2D (Все 12)", Color(0.56, 0.30, 0.68), 360, 70, 26)
+	var b_skel := _mk_btn("🦴 Skeleton2D (Все %d)" % GameState.HERO_ORDER.size(), Color(0.56, 0.30, 0.68), 360, 70, 26)
 	b_skel.pressed.connect(func(): _show_skeleton_preview("rin", from_title))
 	foot.add_child(b_skel)
 
