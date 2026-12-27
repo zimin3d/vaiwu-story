@@ -278,5 +278,5 @@ func _process(delta: float) -> void:
 	_enemies = alive_e
 
 	var hname := String(GameState.hero_db.get(hero_slug, {}).get("name", hero_slug.capitalize()))
-	_info_lbl.text = "%s  •  ⏱ %.1fс   •   💀 %d   •   HP %d/%d" % [hname, maxf(0.0, _time_left), _kills, int(_hp), int(_max_hp)]
+	_info_lbl.text = "%s  •  Время: %.1fс  •  Побеждено: %d  •  HP %d/%d" % [hname, maxf(0.0, _time_left), _kills, int(_hp), int(_max_hp)]
 	_hp_bar.value = _hp

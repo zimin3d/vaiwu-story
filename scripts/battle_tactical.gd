@@ -139,12 +139,12 @@ func _ready() -> void:
 	bot.custom_minimum_size = Vector2(0, 76)
 	vb.add_child(bot)
 
-	_skill_btn = _mk_btn("✨ Тактический навык (AoE 1.6x)", Color(0.76, 0.36, 0.18), 0, 72, 24)
+	_skill_btn = _mk_btn("Тактический навык (AoE 1.6x)", Color(0.76, 0.36, 0.18), 0, 72, 24)
 	_skill_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_skill_btn.pressed.connect(_use_tactical_skill)
 	bot.add_child(_skill_btn)
 
-	_end_turn_btn = _mk_btn("⏭ Завершить ход отряда", Color(0.20, 0.54, 0.38), 0, 72, 24)
+	_end_turn_btn = _mk_btn("Завершить ход отряда", Color(0.20, 0.54, 0.38), 0, 72, 24)
 	_end_turn_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_end_turn_btn.pressed.connect(_end_player_turn)
 	bot.add_child(_end_turn_btn)
@@ -367,11 +367,11 @@ func _end_player_turn() -> void:
 
 func _refresh_grid() -> void:
 	var ah := _get_active_hero()
-	_turn_lbl.text = "♟ ТАКТИЧЕСКИЙ БОЙ  •  РАУНД %d  •  %s" % [_round_num, "ХОД ОТРЯДА" if _player_turn else "ХОД ВРАГОВ"]
+	_turn_lbl.text = "ТАКТИЧЕСКИЙ БОЙ 6×4  •  РАУНД %d  •  %s" % [_round_num, "ХОД ОТРЯДА" if _player_turn else "ХОД ВРАГОВ"]
 	if not ah.is_empty():
 		var cd := int(ah["skill_cd"])
 		_skill_btn.disabled = bool(ah["acted"]) or cd > 0
-		_skill_btn.text = "✨ Навык (КД %d)" % cd if cd > 0 else "✨ Навык %s (AoE)" % String(ah["name"])
+		_skill_btn.text = "Навык (КД %d)" % cd if cd > 0 else "Навык %s (AoE)" % String(ah["name"])
 
 	for y in ROWS:
 		for x in COLS:
@@ -390,7 +390,7 @@ func _refresh_grid() -> void:
 				sb.bg_color = Color(0.24, 0.22, 0.28, 0.90)
 				sb.border_color = Color(0.45, 0.42, 0.52, 0.85)
 				var ol := Label.new()
-				ol.text = "🪨\nУкрытие"
+				ol.text = "[Укрытие]"
 				ol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				ol.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 				ol.set_anchors_preset(Control.PRESET_FULL_RECT)

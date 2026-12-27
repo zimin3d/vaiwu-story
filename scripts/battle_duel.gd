@@ -141,11 +141,11 @@ func _ready() -> void:
 	btns.custom_minimum_size = Vector2(0, 86)
 	vb.add_child(btns)
 
-	btns.add_child(_mk_btn("⚔️ Удар", Color(0.22, 0.48, 0.86), func(): _turn("atk")))
-	btns.add_child(_mk_btn("🛡 Блок (+Заряд)", Color(0.28, 0.42, 0.56), func(): _turn("guard")))
-	_ult_btn = _mk_btn("🔥 Ульта (35%)", Color(0.90, 0.56, 0.14), func(): _turn("ult"))
+	btns.add_child(_mk_btn("Удар", Color(0.22, 0.48, 0.86), func(): _turn("atk")))
+	btns.add_child(_mk_btn("Блок (+Заряд)", Color(0.28, 0.42, 0.56), func(): _turn("guard")))
+	_ult_btn = _mk_btn("Ульта (35%)", Color(0.90, 0.56, 0.14), func(): _turn("ult"))
 	btns.add_child(_ult_btn)
-	_pot_btn = _mk_btn("🧪 Зелье (%d)" % GameState.potions, Color(0.18, 0.62, 0.42), func(): _turn("pot"))
+	_pot_btn = _mk_btn("Зелье (%d)" % GameState.potions, Color(0.18, 0.62, 0.42), func(): _turn("pot"))
 	btns.add_child(_pot_btn)
 	btns.add_child(_mk_btn("Отступить", Color(0.54, 0.22, 0.24), func(): battle_finished.emit(false, {})))
 	_refresh()
@@ -221,6 +221,6 @@ func _refresh() -> void:
 	_hero_bar.value = _hero_hp
 	_boss_bar.value = _boss_hp
 	_ult_btn.disabled = _ult_charge < 100
-	_ult_btn.text = "🔥 УЛЬТА!" if _ult_charge >= 100 else "🔥 Ульта (%d%%)" % _ult_charge
+	_ult_btn.text = "УЛЬТА!" if _ult_charge >= 100 else "Ульта (%d%%)" % _ult_charge
 	_pot_btn.disabled = GameState.potions <= 0
-	_pot_btn.text = "🧪 Зелье (%d)" % GameState.potions
+	_pot_btn.text = "Зелье (%d)" % GameState.potions

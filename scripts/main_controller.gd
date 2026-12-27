@@ -724,7 +724,7 @@ func _show_world_map() -> void:
 
 	var res_lbl := Label.new()
 	res_lbl.position = Vector2(28, 24)
-	res_lbl.text = "Глава 1   |   💰 %d   ⛏ Руда: %d   💎 Кристалл: %d   ✨ Эссенция: %d   🧪 Зелья: %d" % [
+	res_lbl.text = "Глава 1  |  Золото: %d  •  Руда: %d  •  Кристаллы: %d  •  Эссенция: %d  •  Зелья: %d" % [
 		GameState.gold, GameState.ore, GameState.crystal, GameState.essence, GameState.potions
 	]
 	res_lbl.add_theme_font_size_override("font_size", 28)
@@ -813,7 +813,7 @@ func _show_world_map() -> void:
 		var is_sel := nid == _selected_map_node_id
 		var sz := float(n.get("size", 124))
 		var pos: Vector2 = node_pos_map[nid] as Vector2
-		var bw := maxf(sz + 40.0, 184.0)
+		var bw := maxf(sz + 44.0, 214.0)
 		var bh := sz + 48.0
 
 		var node_btn := Button.new()
@@ -995,7 +995,7 @@ func _show_town_screen(tab: int = 0) -> void:
 
 	var prank := GameState.get_party_rank()
 	var hdr := Label.new()
-	hdr.text = "🏠 %s   |   🏅 Ранг %s (Ур.%d • %d/%d XP)   |   💰 %d   ⛏ %d   💎 %d   🧪 %d" % [
+	hdr.text = "%s  |  Ранг %s (Ур.%d • %d/%d XP)  |  Золото: %d  •  Руда: %d  •  Кристаллы: %d  •  Зелья: %d" % [
 		town_name.to_upper(), prank, GameState.party_level, GameState.party_xp, GameState.xp_for_next_level(),
 		GameState.gold, GameState.ore, GameState.crystal, GameState.potions
 	]
@@ -1010,24 +1010,25 @@ func _show_town_screen(tab: int = 0) -> void:
 	vb.add_child(tabs)
 
 	var tab_defs := [
-		{"i": 0, "t": "📜 Гильдия",      "c": Color(0.74, 0.48, 0.14)},
-		{"i": 1, "t": "🛏 Гостиница",    "c": Color(0.24, 0.46, 0.74)},
-		{"i": 2, "t": "🍻 Таверна",      "c": Color(0.54, 0.28, 0.66)},
-		{"i": 3, "t": "⚒ Кузница",       "c": Color(0.76, 0.36, 0.18)},
-		{"i": 4, "t": "🧪 Лавка зелий",  "c": Color(0.18, 0.54, 0.42)},
-		{"i": 5, "t": "🥋 Тренировка",   "c": Color(0.68, 0.24, 0.32)},
+		{"i": 0, "t": "Гильдия",      "c": Color(0.74, 0.48, 0.14)},
+		{"i": 1, "t": "Гостиница",    "c": Color(0.24, 0.46, 0.74)},
+		{"i": 2, "t": "Таверна",      "c": Color(0.54, 0.28, 0.66)},
+		{"i": 3, "t": "Кузница",      "c": Color(0.76, 0.36, 0.18)},
+		{"i": 4, "t": "Лавка зелий",  "c": Color(0.18, 0.54, 0.42)},
+		{"i": 5, "t": "Тренировка",   "c": Color(0.68, 0.24, 0.32)},
 	]
 	for td in tab_defs:
 		var ti: int = int(td["i"])
-		var b_tab := _mk_btn(String(td["t"]), td["c"] as Color if tab == ti else Color(0.15, 0.18, 0.28), 200, 62, 20)
+		var b_tab := _mk_btn(String(td["t"]), td["c"] as Color if tab == ti else Color(0.15, 0.18, 0.28), 0, 58, 20)
+		b_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b_tab.pressed.connect(func(): _show_town_screen(ti))
 		tabs.add_child(b_tab)
 
-	var b_chars := _mk_btn("👥 Отряд", Color(0.42, 0.26, 0.58), 145, 62, 20)
+	var b_chars := _mk_btn("Отряд", Color(0.42, 0.26, 0.58), 140, 58, 20)
 	b_chars.pressed.connect(func(): _show_characters_screen(false))
 	tabs.add_child(b_chars)
 
-	var b_map := _mk_btn("🗺 Карта", Color(0.28, 0.36, 0.56), 145, 62, 20)
+	var b_map := _mk_btn("Карта", Color(0.28, 0.36, 0.56), 140, 58, 20)
 	b_map.pressed.connect(_show_world_map)
 	tabs.add_child(b_map)
 
@@ -1062,7 +1063,7 @@ func _show_town_screen(tab: int = 0) -> void:
 				var done := GameState.completed_quests.find(qid) >= 0
 				var can_take := GameState.can_take_quest(qd)
 				var qt: String = String(qd["type"])
-				var type_tag := "🌪 Выживание" if qt == "survival" else ("💬 Сюжет" if qt == "story" else ("🏆 Дуэль" if qt == "duel" else ("♟ Тактика" if qt == "tactical" else "⚔️ 3D-Бой")))
+				var type_tag := "Выживание" if qt == "survival" else ("Сюжет" if qt == "story" else ("Дуэль" if qt == "duel" else ("Тактика 6×4" if qt == "tactical" else "3D-Бой")))
 				var unlock_arr: Array = qd["unlock"]
 				var hero_hint := ""
 				if not done and not unlock_arr.is_empty():
@@ -1070,7 +1071,7 @@ func _show_town_screen(tab: int = 0) -> void:
 				var rank_locked := GameState.get_rank_index(GameState.get_party_rank()) < GameState.get_rank_index(qrank)
 				var lock_hint := "  [Нужен Ранг %s]" % qrank if rank_locked else ("  ✓ Выполнено" if (done and not bool(qd["repeatable"])) else "")
 				var b := _mk_btn(
-					"[Ранг %s] %s  (%s)  |  +%d XP, +%d💰%s%s" % [
+					"[Ранг %s] %s (%s)  |  +%d XP, +%d зол.%s%s" % [
 						qrank, String(qd["title"]), type_tag, int(qd["xp"]), int(qd["gold"]), hero_hint, lock_hint
 					],
 					Color(0.20, 0.34, 0.56) if can_take else Color(0.16, 0.16, 0.22), 0, 72, 22
@@ -1303,25 +1304,33 @@ func _add_building_npc(parent: VBoxContainer, tab: int, town_name: String, town_
 	hb.add_theme_constant_override("separation", 16)
 	card.add_child(hb)
 
-	var p_wrap := Control.new()
-	p_wrap.custom_minimum_size = Vector2(96, 96)
+	var p_wrap := PanelContainer.new()
+	p_wrap.custom_minimum_size = Vector2(104, 104)
+	p_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p_wrap.clip_contents = true
+	var pws := StyleBoxFlat.new()
+	pws.bg_color = Color(0.10, 0.13, 0.22, 0.95)
+	pws.border_color = npc["col"] as Color
+	pws.border_width_left = 2; pws.border_width_right = 2; pws.border_width_top = 2; pws.border_width_bottom = 2
+	pws.set_corner_radius_all(12)
+	p_wrap.add_theme_stylebox_override("panel", pws)
 	hb.add_child(p_wrap)
 
 	var p_rect := TextureRect.new()
 	p_rect.texture = load(String(npc["portrait"])) as Texture2D
-	p_rect.size = Vector2(92, 92)
-	p_rect.position = Vector2(2, 2)
-	p_rect.pivot_offset = Vector2(46, 86)
+	p_rect.custom_minimum_size = Vector2(96, 96)
+	p_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	p_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	p_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p_rect.pivot_offset = Vector2(48, 90)
 	p_wrap.add_child(p_rect)
 
-	# Gentle looping breathing & bobbing NPC animation!
+	# Gentle looping breathing animation strictly inside clipped 104x104 portrait frame!
 	var tw := p_rect.create_tween().set_loops()
 	tw.tween_property(p_rect, "scale", Vector2(1.03, 0.97), 0.75).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_property(p_rect, "position:y", 5.0, 0.75).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(p_rect, "scale", Vector2(0.98, 1.03), 0.75).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_property(p_rect, "position:y", 0.0, 0.75).set_trans(Tween.TRANS_SINE)
 
 	var tvb := VBoxContainer.new()
 	tvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL

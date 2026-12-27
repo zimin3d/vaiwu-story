@@ -1,23 +1,28 @@
 class_name HeroSkeleton2D
 extends Node2D
 
-## Data-driven 2D skeletal rig (Skeleton2D + Bone2D + AnimationPlayer) for all heroines.
-## Reads assets/skeleton/<slug>/rig_meta.json (with special Rin Flame Staff & Kolobok squash-stretch support).
-## Works both in 2D UI/Survival/Tactical/Duel and inside a transparent SubViewport for 3D Sprite3D battles.
+## Hybrid 2D skeletal rig (Skeleton2D + Bone2D + AnimationPlayer) for all heroines.
+## - 'rin': true 10-bone separated-parts cut-out rig with Flame Staff.
+## - 'kolobok': bouncy squash-and-stretch 3-bone round rig.
+## - All other heroines: seamless 4-bone Skeleton2D + subdivided Polygon2D skinned mesh
+##   (ZERO seam cuts, ZERO duplicate limbs, smooth 60 FPS motion + attack pose swap!).
 
 var hero_slug: String = "rin"
-var rig_type: String = "humanoid"
+var rig_type: String = "mesh"
 var skeleton: Skeleton2D
 var anim_player: AnimationPlayer
 var bones: Dictionary = {}
 var _flame_sprite: Sprite2D
+var _mesh_poly: Polygon2D
+var _idle_tex: Texture2D
+var _atk_tex: Texture2D
 var _pelvis_rest: Vector2 = Vector2(224.0, 188.0)
 var _has_staff: bool = false
 var show_bones: bool = false
 
 
 static func has_rig(slug: String) -> bool:
-	return FileAccess.file_exists("res://assets/skeleton/%s/rig_meta.json" % slug)
+	return FileAccess.file_exists("res://assets/sprites/sprite_%s_battle_idle_00.png" % slug)
 
 
 func setup(slug: String = "rin") -> void:
@@ -26,19 +31,26 @@ func setup(slug: String = "rin") -> void:
 		c.queue_free()
 	bones.clear()
 	_flame_sprite = null
+	_mesh_poly = null
 	_has_staff = false
 
-	var meta := _load_meta(slug)
-	rig_type = String(meta.get("type", "humanoid"))
-	if rig_type == "round":
-		_build_round_skeleton(meta)
+	_idle_tex = load("res://assets/sprites/sprite_%s_battle_idle_00.png" % slug) as Texture2D
+	_atk_tex = load("res://assets/sprites/sprite_%s_battle_attack_03.png" % slug) as Texture2D
+	if _atk_tex == null:
+		_atk_tex = _idle_tex
+
+	if slug == "kolobok" and FileAccess.file_exists("res://assets/skeleton/kolobok/rig_meta.json"):
+		rig_type = "round"
+		_build_round_skeleton(_load_meta("kolobok"))
 		_build_round_animations()
-	elif slug == "rin":
+	elif slug == "rin" and FileAccess.file_exists("res://assets/skeleton/rin/head.png"):
+		rig_type = "cutout"
 		_build_rin_skeleton()
-		_build_humanoid_animations()
+		_build_cutout_animations()
 	else:
-		_build_data_humanoid_skeleton(meta)
-		_build_humanoid_animations()
+		rig_type = "mesh"
+		_build_skinned_mesh_skeleton()
+		_build_mesh_animations()
 	play_anim("idle")
 
 
@@ -58,21 +70,20 @@ func _draw() -> void:
 	var links: Array = []
 	if rig_type == "round":
 		links = [["Pelvis", "Body"], ["Body", "Aura"]]
+	elif rig_type == "mesh":
+		links = [["Root", "Legs"], ["Legs", "Torso"], ["Torso", "Head"]]
 	else:
 		links = [
 			["Pelvis", "BackLeg"], ["Pelvis", "FrontLeg"], ["Pelvis", "Skirt"],
 			["Pelvis", "Torso"], ["Torso", "Head"], ["Torso", "FrontArm"],
-			["Torso", "BackArm"]
+			["Torso", "BackArm"], ["BackArm", "Staff"], ["Staff", "StaffTip"]
 		]
-		if _has_staff:
-			links.append(["BackArm", "Staff"])
-			links.append(["Staff", "StaffTip"])
 	var inv := global_transform.affine_inverse()
 	for pair in links:
 		if bones.has(pair[0]) and bones.has(pair[1]):
 			var p0: Vector2 = inv * (bones[pair[0]] as Bone2D).global_position
 			var p1: Vector2 = inv * (bones[pair[1]] as Bone2D).global_position
-			draw_line(p0, p1, Color(0.25, 0.95, 1.0, 0.90), 3.0, true)
+			draw_line(p0, p1, Color(0.25, 0.95, 1.0, 0.92), 3.0, true)
 	for bname in bones:
 		var p: Vector2 = inv * (bones[bname] as Bone2D).global_position
 		draw_circle(p, 5.5, Color(1.0, 0.88, 0.25, 0.95))
@@ -92,8 +103,7 @@ func _load_meta(slug: String) -> Dictionary:
 
 
 func _load_part(part_name: String) -> Texture2D:
-	var path := "res://assets/skeleton/%s/%s.png" % [hero_slug, part_name]
-	return load(path) as Texture2D
+	return load("res://assets/skeleton/%s/%s.png" % [hero_slug, part_name]) as Texture2D
 
 
 func _make_bone(bname: String, parent: Node, pos: Vector2, rot_deg: float = 0.0, length: float = 36.0) -> Bone2D:
@@ -131,6 +141,141 @@ func _v2(arr: Variant, fallback: Vector2) -> Vector2:
 	return fallback
 
 
+# ============================================================================
+# 1. SEAMLESS POLYGON2D + SKELETON2D SKINNED MESH (ZERO CUTS / ZERO EXTRA LIMBS)
+# ============================================================================
+func _build_skinned_mesh_skeleton() -> void:
+	skeleton = Skeleton2D.new()
+	skeleton.name = "Skeleton2D"
+	add_child(skeleton)
+
+	# 4-bone spine rooted cleanly at feet (224, 408)
+	var root := _make_bone("Root", skeleton, Vector2(224.0, 408.0), 0.0, 80.0)
+	var legs := _make_bone("Legs", root, Vector2(0.0, -82.0), 0.0, 96.0)
+	var torso := _make_bone("Torso", legs, Vector2(0.0, -96.0), 0.0, 96.0)
+	_make_bone("Head", torso, Vector2(0.0, -96.0), 0.0, 80.0)
+
+	# Subdivided 6x10 grid mesh (7x11 = 77 vertices) across 448x448 canvas
+	var cols := 6
+	var rows := 10
+	var verts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var w_root := PackedFloat32Array()
+	var w_legs := PackedFloat32Array()
+	var w_torso := PackedFloat32Array()
+	var w_head := PackedFloat32Array()
+
+	for r in rows + 1:
+		var fy := float(r) / float(rows)
+		var y := fy * 448.0
+		# Smooth vertical skinning weights (feet anchored to Root, upper body bends smoothly!)
+		var wr := clampf((y - 340.0) / 70.0, 0.0, 1.0)
+		var wl := clampf(1.0 - absf(y - 305.0) / 85.0, 0.0, 1.0) * (1.0 - wr * 0.7)
+		var wt := clampf(1.0 - absf(y - 210.0) / 95.0, 0.0, 1.0)
+		var wh := clampf((165.0 - y) / 85.0, 0.0, 1.0)
+		var s := wr + wl + wt + wh
+		if s <= 0.001:
+			wt = 1.0; s = 1.0
+		wr /= s; wl /= s; wt /= s; wh /= s
+		for c in cols + 1:
+			var x := (float(c) / float(cols)) * 448.0
+			verts.append(Vector2(x, y))
+			uvs.append(Vector2(x, y))
+			w_root.append(wr)
+			w_legs.append(wl)
+			w_torso.append(wt)
+			w_head.append(wh)
+
+	var polys: Array = []
+	for r in rows:
+		for c in cols:
+			var i0 := r * (cols + 1) + c
+			var i1 := i0 + 1
+			var i2 := i0 + (cols + 1)
+			var i3 := i2 + 1
+			polys.append(PackedInt32Array([i0, i1, i3]))
+			polys.append(PackedInt32Array([i0, i3, i2]))
+
+	_mesh_poly = Polygon2D.new()
+	_mesh_poly.name = "SkinnedBody"
+	_mesh_poly.texture = _idle_tex
+	_mesh_poly.polygon = verts
+	_mesh_poly.uv = uvs
+	_mesh_poly.polygons = polys
+	_mesh_poly.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	add_child(_mesh_poly)
+	_mesh_poly.skeleton = _mesh_poly.get_path_to(skeleton)
+	_mesh_poly.add_bone(NodePath("Root"), w_root)
+	_mesh_poly.add_bone(NodePath("Root/Legs"), w_legs)
+	_mesh_poly.add_bone(NodePath("Root/Legs/Torso"), w_torso)
+	_mesh_poly.add_bone(NodePath("Root/Legs/Torso/Head"), w_head)
+
+
+func _build_mesh_animations() -> void:
+	anim_player = AnimationPlayer.new()
+	anim_player.name = "AnimationPlayer"
+	add_child(anim_player)
+
+	var lib := AnimationLibrary.new()
+
+	# 1. IDLE (1.6s lively JRPG breathing, hip sway, upper-body bounce, feet planted!)
+	var idle := Animation.new()
+	idle.length = 1.6
+	idle.loop_mode = Animation.LOOP_LINEAR
+	_add_rot_track(idle, "Root/Legs", [[0.0, 0.0], [0.4, 3.8], [0.8, 0.0], [1.2, -3.5], [1.6, 0.0]])
+	_add_pos_track(idle, "Root/Legs", [[0.0, Vector2(0, -82)], [0.4, Vector2(-3, -76)], [0.8, Vector2(0, -84)], [1.2, Vector2(3, -77)], [1.6, Vector2(0, -82)]])
+	_add_rot_track(idle, "Root/Legs/Torso", [[0.0, 0.0], [0.4, -6.5], [0.8, 1.0], [1.2, 5.5], [1.6, 0.0]])
+	_add_scale_track(idle, "Root/Legs/Torso", [[0.0, Vector2(1.0, 1.0)], [0.4, Vector2(1.03, 0.96)], [0.8, Vector2(0.98, 1.03)], [1.2, Vector2(1.02, 0.97)], [1.6, Vector2(1.0, 1.0)]])
+	_add_rot_track(idle, "Root/Legs/Torso/Head", [[0.0, 0.0], [0.45, 5.5], [0.9, -1.5], [1.3, -4.5], [1.6, 0.0]])
+	lib.add_animation("idle", idle)
+
+	# 2. WALK (0.54s energetic running bounce!)
+	var walk := Animation.new()
+	walk.length = 0.54
+	walk.loop_mode = Animation.LOOP_LINEAR
+	_add_pos_track(walk, "Root", [[0.0, Vector2(224, 408)], [0.13, Vector2(220, 394)], [0.27, Vector2(224, 410)], [0.40, Vector2(228, 394)], [0.54, Vector2(224, 408)]])
+	_add_rot_track(walk, "Root/Legs", [[0.0, -4.0], [0.13, -9.0], [0.27, -2.0], [0.40, -9.0], [0.54, -4.0]])
+	_add_rot_track(walk, "Root/Legs/Torso", [[0.0, -5.0], [0.13, -8.0], [0.27, -3.0], [0.40, -8.0], [0.54, -5.0]])
+	_add_rot_track(walk, "Root/Legs/Torso/Head", [[0.0, 4.0], [0.13, 8.0], [0.27, 2.0], [0.40, 8.0], [0.54, 4.0]])
+	lib.add_animation("walk", walk)
+
+	# 3. ATTACK (0.58s dramatic coil back -> explosive forward lunge -> recovery)
+	var atk := Animation.new()
+	atk.length = 0.58
+	atk.loop_mode = Animation.LOOP_NONE
+	_add_pos_track(atk, "Root", [[0.0, Vector2(224, 408)], [0.12, Vector2(246, 412)], [0.26, Vector2(188, 396)], [0.44, Vector2(204, 406)], [0.58, Vector2(224, 408)]])
+	_add_rot_track(atk, "Root/Legs", [[0.0, 0.0], [0.12, 10.0], [0.26, -12.0], [0.44, -6.0], [0.58, 0.0]])
+	_add_rot_track(atk, "Root/Legs/Torso", [[0.0, 0.0], [0.12, 12.0], [0.26, -16.0], [0.44, -8.0], [0.58, 0.0]])
+	_add_scale_track(atk, "Root/Legs/Torso", [[0.0, Vector2(1.0, 1.0)], [0.12, Vector2(1.08, 0.92)], [0.26, Vector2(0.95, 1.08)], [0.58, Vector2(1.0, 1.0)]])
+	_add_rot_track(atk, "Root/Legs/Torso/Head", [[0.0, 0.0], [0.12, -8.0], [0.26, 10.0], [0.58, 0.0]])
+	lib.add_animation("attack", atk)
+
+	# 4. HIT (0.30s sharp recoil)
+	var hit := Animation.new()
+	hit.length = 0.30
+	hit.loop_mode = Animation.LOOP_NONE
+	_add_pos_track(hit, "Root", [[0.0, Vector2(224, 408)], [0.09, Vector2(252, 410)], [0.30, Vector2(224, 408)]])
+	_add_rot_track(hit, "Root/Legs/Torso", [[0.0, 0.0], [0.09, 16.0], [0.30, 0.0]])
+	_add_rot_track(hit, "Root/Legs/Torso/Head", [[0.0, 0.0], [0.10, 14.0], [0.30, 0.0]])
+	lib.add_animation("hit", hit)
+
+	# 5. ULT (1.05s leap charge + powerful strike!)
+	var ult := Animation.new()
+	ult.length = 1.05
+	ult.loop_mode = Animation.LOOP_NONE
+	_add_pos_track(ult, "Root", [[0.0, Vector2(224, 408)], [0.32, Vector2(232, 376)], [0.62, Vector2(226, 370)], [0.82, Vector2(182, 402)], [1.05, Vector2(224, 408)]])
+	_add_rot_track(ult, "Root/Legs", [[0.0, 0.0], [0.32, 8.0], [0.82, -14.0], [1.05, 0.0]])
+	_add_rot_track(ult, "Root/Legs/Torso", [[0.0, 0.0], [0.32, 12.0], [0.62, 14.0], [0.82, -18.0], [1.05, 0.0]])
+	_add_scale_track(ult, "Root/Legs/Torso", [[0.0, Vector2(1.0, 1.0)], [0.45, Vector2(1.08, 1.08)], [0.82, Vector2(1.12, 0.94)], [1.05, Vector2(1.0, 1.0)]])
+	lib.add_animation("ult", ult)
+
+	anim_player.add_animation_library("", lib)
+	anim_player.animation_finished.connect(_on_anim_finished)
+
+
+# ============================================================================
+# 2. RIN 10-BONE SEPARATED-PARTS CUT-OUT RIG
+# ============================================================================
 func _build_rin_skeleton() -> void:
 	skeleton = Skeleton2D.new()
 	skeleton.name = "Skeleton2D"
@@ -168,46 +313,6 @@ func _build_rin_skeleton() -> void:
 
 	var front_arm := _make_bone("FrontArm", torso, Vector2(20.0, -64.0), 0.0, 74.0)
 	_attach_sprite(front_arm, "front_arm", Vector2(-13.0, -21.0), 7)
-
-
-func _build_data_humanoid_skeleton(meta: Dictionary) -> void:
-	skeleton = Skeleton2D.new()
-	skeleton.name = "Skeleton2D"
-	add_child(skeleton)
-
-	var parts: Dictionary = meta.get("parts", {})
-	_pelvis_rest = _v2(meta.get("pelvis"), Vector2(224.0, 210.0))
-	var p_torso := _v2(parts.get("torso", {}).get("pivot"), _pelvis_rest)
-	var p_head := _v2(parts.get("head", {}).get("pivot"), _pelvis_rest + Vector2(0, -76))
-	var p_skirt := _v2(parts.get("skirt", {}).get("pivot"), _pelvis_rest + Vector2(0, 4))
-	var p_barm := _v2(parts.get("back_arm", {}).get("pivot"), p_torso + Vector2(-22, -48))
-	var p_farm := _v2(parts.get("front_arm", {}).get("pivot"), p_torso + Vector2(22, -48))
-	var p_fleg := _v2(parts.get("front_leg", {}).get("pivot"), _pelvis_rest + Vector2(-16, 32))
-	var p_bleg := _v2(parts.get("back_leg", {}).get("pivot"), _pelvis_rest + Vector2(16, 32))
-
-	var pelvis := _make_bone("Pelvis", skeleton, _pelvis_rest, 0.0, 32.0)
-
-	var back_leg := _make_bone("BackLeg", pelvis, p_bleg - _pelvis_rest, 0.0, 130.0)
-	_attach_sprite(back_leg, "back_leg", _v2(parts.get("back_leg", {}).get("offset"), Vector2(-30, -10)), 1)
-
-	var front_leg := _make_bone("FrontLeg", pelvis, p_fleg - _pelvis_rest, 0.0, 145.0)
-	_attach_sprite(front_leg, "front_leg", _v2(parts.get("front_leg", {}).get("offset"), Vector2(-40, -10)), 2)
-
-	var torso := _make_bone("Torso", pelvis, p_torso - _pelvis_rest, 0.0, 74.0)
-
-	var back_arm := _make_bone("BackArm", torso, p_barm - p_torso, 0.0, 56.0)
-	_attach_sprite(back_arm, "back_arm", _v2(parts.get("back_arm", {}).get("offset"), Vector2(-40, -10)), 3)
-
-	_attach_sprite(torso, "torso", _v2(parts.get("torso", {}).get("offset"), Vector2(-36, -70)), 4)
-
-	var skirt := _make_bone("Skirt", pelvis, p_skirt - _pelvis_rest, 0.0, 44.0)
-	_attach_sprite(skirt, "skirt", _v2(parts.get("skirt", {}).get("offset"), Vector2(-48, -16)), 5)
-
-	var head := _make_bone("Head", torso, p_head - p_torso, 0.0, 62.0)
-	_attach_sprite(head, "head", _v2(parts.get("head", {}).get("offset"), Vector2(-40, -64)), 6)
-
-	var front_arm := _make_bone("FrontArm", torso, p_farm - p_torso, 0.0, 62.0)
-	_attach_sprite(front_arm, "front_arm", _v2(parts.get("front_arm", {}).get("offset"), Vector2(-14, -18)), 7)
 
 
 func _build_round_skeleton(meta: Dictionary) -> void:
@@ -248,7 +353,7 @@ func _add_scale_track(anim: Animation, node_path: String, keys: Array) -> void:
 		anim.track_insert_key(tid, float(kv[0]), kv[1] as Vector2)
 
 
-func _build_humanoid_animations() -> void:
+func _build_cutout_animations() -> void:
 	anim_player = AnimationPlayer.new()
 	anim_player.name = "AnimationPlayer"
 	add_child(anim_player)
@@ -256,81 +361,73 @@ func _build_humanoid_animations() -> void:
 	var p0 := _pelvis_rest
 	var lib := AnimationLibrary.new()
 
-	# 1. IDLE (1.6s lively JRPG combat breathing, hip sway, expressive head/arms/skirt motion!)
 	var idle := Animation.new()
 	idle.length = 1.6
 	idle.loop_mode = Animation.LOOP_LINEAR
-	_add_pos_track(idle, "Pelvis", [[0.0, p0], [0.4, p0 + Vector2(-5, 9)], [0.8, p0 + Vector2(0, -2)], [1.2, p0 + Vector2(5, 8)], [1.6, p0]])
-	_add_rot_track(idle, "Pelvis/Torso", [[0.0, 0.0], [0.4, 6.5], [0.8, 0.5], [1.2, -5.5], [1.6, 0.0]])
-	_add_rot_track(idle, "Pelvis/Torso/Head", [[0.0, 0.0], [0.45, -9.5], [0.85, 2.0], [1.25, 8.0], [1.6, 0.0]])
-	_add_rot_track(idle, "Pelvis/Skirt", [[0.0, 0.0], [0.45, -8.5], [0.85, 2.0], [1.25, 8.0], [1.6, 0.0]])
-	_add_rot_track(idle, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.4, -15.0], [0.8, 3.0], [1.2, 13.0], [1.6, 0.0]])
-	_add_rot_track(idle, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.4, 17.0], [0.8, -3.0], [1.2, -12.0], [1.6, 0.0]])
-	_add_rot_track(idle, "Pelvis/FrontLeg", [[0.0, 0.0], [0.4, -7.0], [0.8, 1.0], [1.2, 5.5], [1.6, 0.0]])
-	_add_rot_track(idle, "Pelvis/BackLeg", [[0.0, 0.0], [0.4, 7.5], [0.8, -1.0], [1.2, -6.5], [1.6, 0.0]])
-	if _has_staff:
-		_add_rot_track(idle, "Pelvis/Torso/BackArm/Staff", [[0.0, -22.0], [0.4, -33.0], [0.8, -19.0], [1.2, -13.0], [1.6, -22.0]])
-		_add_scale_track(idle, "Pelvis/Torso/BackArm/Staff/StaffTip/Spr_flame_fx", [[0.0, Vector2(0.58, 0.58)], [0.4, Vector2(0.92, 0.92)], [0.8, Vector2(0.54, 0.54)], [1.2, Vector2(0.86, 0.86)], [1.6, Vector2(0.58, 0.58)]])
+	_add_pos_track(idle, "Pelvis", [[0.0, p0], [0.4, p0 + Vector2(-4, 7)], [0.8, p0 + Vector2(0, -2)], [1.2, p0 + Vector2(4, 6)], [1.6, p0]])
+	_add_rot_track(idle, "Pelvis/Torso", [[0.0, 0.0], [0.4, 5.5], [0.8, 0.5], [1.2, -4.5], [1.6, 0.0]])
+	_add_rot_track(idle, "Pelvis/Torso/Head", [[0.0, 0.0], [0.45, -8.0], [0.85, 2.0], [1.25, 6.5], [1.6, 0.0]])
+	_add_rot_track(idle, "Pelvis/Skirt", [[0.0, 0.0], [0.45, -7.0], [0.85, 2.0], [1.25, 6.5], [1.6, 0.0]])
+	_add_rot_track(idle, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.4, -12.0], [0.8, 2.5], [1.2, 10.0], [1.6, 0.0]])
+	_add_rot_track(idle, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.4, 14.0], [0.8, -2.5], [1.2, -10.0], [1.6, 0.0]])
+	_add_rot_track(idle, "Pelvis/FrontLeg", [[0.0, 0.0], [0.4, -5.0], [0.8, 0.5], [1.2, 4.0], [1.6, 0.0]])
+	_add_rot_track(idle, "Pelvis/BackLeg", [[0.0, 0.0], [0.4, 5.5], [0.8, -0.5], [1.2, -4.5], [1.6, 0.0]])
+	_add_rot_track(idle, "Pelvis/Torso/BackArm/Staff", [[0.0, -22.0], [0.4, -31.0], [0.8, -19.0], [1.2, -14.0], [1.6, -22.0]])
+	_add_scale_track(idle, "Pelvis/Torso/BackArm/Staff/StaffTip/Spr_flame_fx", [[0.0, Vector2(0.58, 0.58)], [0.4, Vector2(0.92, 0.92)], [0.8, Vector2(0.54, 0.54)], [1.2, Vector2(0.86, 0.86)], [1.6, Vector2(0.58, 0.58)]])
 	lib.add_animation("idle", idle)
 
-	# 2. WALK (0.56s lively stride for Survival & Tactical grid movement!)
 	var walk := Animation.new()
 	walk.length = 0.56
 	walk.loop_mode = Animation.LOOP_LINEAR
-	_add_pos_track(walk, "Pelvis", [[0.0, p0], [0.14, p0 + Vector2(-4, -10)], [0.28, p0 + Vector2(0, 3)], [0.42, p0 + Vector2(4, -10)], [0.56, p0]])
-	_add_rot_track(walk, "Pelvis/Torso", [[0.0, -7.0], [0.14, -11.0], [0.28, -5.0], [0.42, -11.0], [0.56, -7.0]])
-	_add_rot_track(walk, "Pelvis/Torso/Head", [[0.0, 5.0], [0.14, 9.0], [0.28, 3.0], [0.42, 9.0], [0.56, 5.0]])
-	_add_rot_track(walk, "Pelvis/Skirt", [[0.0, 0.0], [0.14, 11.0], [0.28, -2.0], [0.42, -11.0], [0.56, 0.0]])
-	_add_rot_track(walk, "Pelvis/FrontLeg", [[0.0, 0.0], [0.14, -22.0], [0.28, 0.0], [0.42, 20.0], [0.56, 0.0]])
-	_add_rot_track(walk, "Pelvis/BackLeg", [[0.0, 0.0], [0.14, 22.0], [0.28, 0.0], [0.42, -20.0], [0.56, 0.0]])
-	_add_rot_track(walk, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.14, 24.0], [0.28, 0.0], [0.42, -22.0], [0.56, 0.0]])
-	_add_rot_track(walk, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.14, -20.0], [0.28, 0.0], [0.42, 24.0], [0.56, 0.0]])
+	_add_pos_track(walk, "Pelvis", [[0.0, p0], [0.14, p0 + Vector2(-4, -9)], [0.28, p0 + Vector2(0, 3)], [0.42, p0 + Vector2(4, -9)], [0.56, p0]])
+	_add_rot_track(walk, "Pelvis/Torso", [[0.0, -6.0], [0.14, -10.0], [0.28, -4.0], [0.42, -10.0], [0.56, -6.0]])
+	_add_rot_track(walk, "Pelvis/Torso/Head", [[0.0, 4.0], [0.14, 8.0], [0.28, 2.0], [0.42, 8.0], [0.56, 4.0]])
+	_add_rot_track(walk, "Pelvis/Skirt", [[0.0, 0.0], [0.14, 9.0], [0.28, -2.0], [0.42, -9.0], [0.56, 0.0]])
+	_add_rot_track(walk, "Pelvis/FrontLeg", [[0.0, 0.0], [0.14, -18.0], [0.28, 0.0], [0.42, 16.0], [0.56, 0.0]])
+	_add_rot_track(walk, "Pelvis/BackLeg", [[0.0, 0.0], [0.14, 18.0], [0.28, 0.0], [0.42, -16.0], [0.56, 0.0]])
+	_add_rot_track(walk, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.14, 20.0], [0.28, 0.0], [0.42, -18.0], [0.56, 0.0]])
+	_add_rot_track(walk, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.14, -16.0], [0.28, 0.0], [0.42, 20.0], [0.56, 0.0]])
 	lib.add_animation("walk", walk)
 
-	# 3. ATTACK (0.58s big dynamic coil -> lunge -> wide weapon/arm strike -> recovery)
 	var atk := Animation.new()
 	atk.length = 0.58
 	atk.loop_mode = Animation.LOOP_NONE
-	_add_pos_track(atk, "Pelvis", [[0.0, p0], [0.13, p0 + Vector2(20, 10)], [0.28, p0 + Vector2(-34, -8)], [0.44, p0 + Vector2(-18, -2)], [0.58, p0]])
-	_add_rot_track(atk, "Pelvis/Torso", [[0.0, 0.0], [0.13, 18.0], [0.28, -24.0], [0.44, -14.0], [0.58, 0.0]])
-	_add_rot_track(atk, "Pelvis/Torso/Head", [[0.0, 0.0], [0.13, -12.0], [0.28, 16.0], [0.44, 8.0], [0.58, 0.0]])
-	_add_rot_track(atk, "Pelvis/Skirt", [[0.0, 0.0], [0.13, -14.0], [0.30, 18.0], [0.46, 8.0], [0.58, 0.0]])
-	_add_rot_track(atk, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.13, 28.0], [0.28, -46.0], [0.44, -26.0], [0.58, 0.0]])
-	_add_rot_track(atk, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.13, -32.0], [0.28, 66.0], [0.44, 42.0], [0.58, 0.0]])
-	_add_rot_track(atk, "Pelvis/FrontLeg", [[0.0, 0.0], [0.13, 14.0], [0.28, -20.0], [0.58, 0.0]])
-	_add_rot_track(atk, "Pelvis/BackLeg", [[0.0, 0.0], [0.13, -10.0], [0.28, 24.0], [0.58, 0.0]])
-	if _has_staff:
-		_add_rot_track(atk, "Pelvis/Torso/BackArm/Staff", [[0.0, -22.0], [0.13, 18.0], [0.28, -76.0], [0.44, -56.0], [0.58, -22.0]])
-		_add_scale_track(atk, "Pelvis/Torso/BackArm/Staff/StaffTip/Spr_flame_fx", [[0.0, Vector2(0.60, 0.60)], [0.13, Vector2(1.15, 1.15)], [0.28, Vector2(1.95, 1.95)], [0.44, Vector2(1.25, 1.25)], [0.58, Vector2(0.60, 0.60)]])
+	_add_pos_track(atk, "Pelvis", [[0.0, p0], [0.13, p0 + Vector2(18, 8)], [0.28, p0 + Vector2(-32, -6)], [0.44, p0 + Vector2(-16, -2)], [0.58, p0]])
+	_add_rot_track(atk, "Pelvis/Torso", [[0.0, 0.0], [0.13, 15.0], [0.28, -20.0], [0.44, -12.0], [0.58, 0.0]])
+	_add_rot_track(atk, "Pelvis/Torso/Head", [[0.0, 0.0], [0.13, -10.0], [0.28, 14.0], [0.44, 6.0], [0.58, 0.0]])
+	_add_rot_track(atk, "Pelvis/Skirt", [[0.0, 0.0], [0.13, -12.0], [0.30, 15.0], [0.46, 6.0], [0.58, 0.0]])
+	_add_rot_track(atk, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.13, 22.0], [0.28, -36.0], [0.44, -20.0], [0.58, 0.0]])
+	_add_rot_track(atk, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.13, -24.0], [0.28, 54.0], [0.44, 34.0], [0.58, 0.0]])
+	_add_rot_track(atk, "Pelvis/FrontLeg", [[0.0, 0.0], [0.13, 10.0], [0.28, -14.0], [0.58, 0.0]])
+	_add_rot_track(atk, "Pelvis/BackLeg", [[0.0, 0.0], [0.13, -8.0], [0.28, 16.0], [0.58, 0.0]])
+	_add_rot_track(atk, "Pelvis/Torso/BackArm/Staff", [[0.0, -22.0], [0.13, 14.0], [0.28, -70.0], [0.44, -50.0], [0.58, -22.0]])
+	_add_scale_track(atk, "Pelvis/Torso/BackArm/Staff/StaffTip/Spr_flame_fx", [[0.0, Vector2(0.60, 0.60)], [0.13, Vector2(1.15, 1.15)], [0.28, Vector2(1.95, 1.95)], [0.44, Vector2(1.25, 1.25)], [0.58, Vector2(0.60, 0.60)]])
 	lib.add_animation("attack", atk)
 
-	# 4. HIT (0.30s crisp recoil & recovery)
 	var hit := Animation.new()
 	hit.length = 0.30
 	hit.loop_mode = Animation.LOOP_NONE
-	_add_pos_track(hit, "Pelvis", [[0.0, p0], [0.09, p0 + Vector2(26, 8)], [0.30, p0]])
-	_add_rot_track(hit, "Pelvis/Torso", [[0.0, 0.0], [0.09, 22.0], [0.30, 0.0]])
-	_add_rot_track(hit, "Pelvis/Torso/Head", [[0.0, 0.0], [0.10, 20.0], [0.30, 0.0]])
-	_add_rot_track(hit, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.09, 36.0], [0.30, 0.0]])
-	_add_rot_track(hit, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.09, -28.0], [0.30, 0.0]])
-	_add_rot_track(hit, "Pelvis/Skirt", [[0.0, 0.0], [0.12, -16.0], [0.30, 0.0]])
+	_add_pos_track(hit, "Pelvis", [[0.0, p0], [0.09, p0 + Vector2(24, 6)], [0.30, p0]])
+	_add_rot_track(hit, "Pelvis/Torso", [[0.0, 0.0], [0.09, 18.0], [0.30, 0.0]])
+	_add_rot_track(hit, "Pelvis/Torso/Head", [[0.0, 0.0], [0.10, 16.0], [0.30, 0.0]])
+	_add_rot_track(hit, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.09, 28.0], [0.30, 0.0]])
+	_add_rot_track(hit, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.09, -22.0], [0.30, 0.0]])
+	_add_rot_track(hit, "Pelvis/Skirt", [[0.0, 0.0], [0.12, -14.0], [0.30, 0.0]])
 	lib.add_animation("hit", hit)
 
-	# 5. ULT (1.05s dramatic leap/charge + massive strike!)
 	var ult := Animation.new()
 	ult.length = 1.05
 	ult.loop_mode = Animation.LOOP_NONE
-	_add_pos_track(ult, "Pelvis", [[0.0, p0], [0.32, p0 + Vector2(8, -22)], [0.62, p0 + Vector2(4, -26)], [0.82, p0 + Vector2(-34, 4)], [1.05, p0]])
-	_add_rot_track(ult, "Pelvis/Torso", [[0.0, 0.0], [0.32, 16.0], [0.62, 18.0], [0.82, -26.0], [1.05, 0.0]])
-	_add_rot_track(ult, "Pelvis/Torso/Head", [[0.0, 0.0], [0.32, -16.0], [0.62, -14.0], [0.82, 16.0], [1.05, 0.0]])
-	_add_rot_track(ult, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.32, 72.0], [0.62, 78.0], [0.82, 48.0], [1.05, 0.0]])
-	_add_rot_track(ult, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.32, -38.0], [0.62, -44.0], [0.82, -32.0], [1.05, 0.0]])
-	_add_rot_track(ult, "Pelvis/Skirt", [[0.0, 0.0], [0.32, -14.0], [0.82, 20.0], [1.05, 0.0]])
-	_add_rot_track(ult, "Pelvis/FrontLeg", [[0.0, 0.0], [0.32, 16.0], [0.82, -18.0], [1.05, 0.0]])
-	_add_rot_track(ult, "Pelvis/BackLeg", [[0.0, 0.0], [0.32, -14.0], [0.82, 22.0], [1.05, 0.0]])
-	if _has_staff:
-		_add_rot_track(ult, "Pelvis/Torso/BackArm/Staff", [[0.0, -22.0], [0.32, -62.0], [0.62, -68.0], [0.82, -82.0], [1.05, -22.0]])
-		_add_scale_track(ult, "Pelvis/Torso/BackArm/Staff/StaffTip/Spr_flame_fx", [[0.0, Vector2(0.60, 0.60)], [0.32, Vector2(1.65, 1.65)], [0.62, Vector2(2.25, 2.25)], [0.82, Vector2(2.60, 2.60)], [1.05, Vector2(0.60, 0.60)]])
+	_add_pos_track(ult, "Pelvis", [[0.0, p0], [0.32, p0 + Vector2(8, -20)], [0.62, p0 + Vector2(4, -24)], [0.82, p0 + Vector2(-30, 4)], [1.05, p0]])
+	_add_rot_track(ult, "Pelvis/Torso", [[0.0, 0.0], [0.32, 14.0], [0.62, 16.0], [0.82, -22.0], [1.05, 0.0]])
+	_add_rot_track(ult, "Pelvis/Torso/Head", [[0.0, 0.0], [0.32, -14.0], [0.62, -12.0], [0.82, 14.0], [1.05, 0.0]])
+	_add_rot_track(ult, "Pelvis/Torso/BackArm", [[0.0, 0.0], [0.32, 62.0], [0.62, 68.0], [0.82, 42.0], [1.05, 0.0]])
+	_add_rot_track(ult, "Pelvis/Torso/FrontArm", [[0.0, 0.0], [0.32, -32.0], [0.62, -38.0], [0.82, -28.0], [1.05, 0.0]])
+	_add_rot_track(ult, "Pelvis/Skirt", [[0.0, 0.0], [0.32, -12.0], [0.82, 16.0], [1.05, 0.0]])
+	_add_rot_track(ult, "Pelvis/FrontLeg", [[0.0, 0.0], [0.32, 12.0], [0.82, -14.0], [1.05, 0.0]])
+	_add_rot_track(ult, "Pelvis/BackLeg", [[0.0, 0.0], [0.32, -10.0], [0.82, 16.0], [1.05, 0.0]])
+	_add_rot_track(ult, "Pelvis/Torso/BackArm/Staff", [[0.0, -22.0], [0.32, -58.0], [0.62, -64.0], [0.82, -78.0], [1.05, -22.0]])
+	_add_scale_track(ult, "Pelvis/Torso/BackArm/Staff/StaffTip/Spr_flame_fx", [[0.0, Vector2(0.60, 0.60)], [0.32, Vector2(1.65, 1.65)], [0.62, Vector2(2.25, 2.25)], [0.82, Vector2(2.60, 2.60)], [1.05, Vector2(0.60, 0.60)]])
 	lib.add_animation("ult", ult)
 
 	anim_player.add_animation_library("", lib)
@@ -389,6 +486,8 @@ func _build_round_animations() -> void:
 
 
 func _on_anim_finished(anim_name: StringName) -> void:
+	if _mesh_poly != null and _idle_tex != null:
+		_mesh_poly.texture = _idle_tex
 	if anim_name != &"idle" and anim_name != &"walk" and anim_player != null and anim_player.has_animation("idle"):
 		anim_player.play("idle", 0.12)
 
@@ -397,6 +496,11 @@ func play_anim(anim_name: String) -> void:
 	if anim_player == null:
 		return
 	var target := anim_name if anim_player.has_animation(anim_name) else "idle"
+	if _mesh_poly != null:
+		if target == "attack" or target == "ult":
+			_mesh_poly.texture = _atk_tex
+		elif target == "idle" or target == "walk":
+			_mesh_poly.texture = _idle_tex
 	if (target == "idle" or target == "walk") and anim_player.current_animation == target and anim_player.is_playing():
 		return
 	anim_player.play(target, 0.10)
