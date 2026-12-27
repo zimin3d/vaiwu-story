@@ -98,82 +98,151 @@ func _mk_btn(text: String, col: Color, w: float = 360.0, h: float = 76.0, font_s
 	return b
 
 
+func _mk_title_btn(text: String, primary: bool, w: float = 520.0, h: float = 82.0, font_sz: int = 28, gold_highlight: bool = false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(w, h)
+	b.add_theme_font_size_override("font_size", font_sz)
+	b.add_theme_color_override("font_color", Color(1.0, 0.96, 0.78) if gold_highlight else Color(0.98, 0.97, 0.94))
+	b.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.10, 0.95))
+	b.add_theme_constant_override("outline_size", 4)
+	var tex_path := "res://assets/ui/ui_btn_primary.png" if primary else "res://assets/ui/ui_btn_secondary.png"
+	var tex := load(tex_path) as Texture2D
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 72.0
+	sb.texture_margin_right = 72.0
+	sb.texture_margin_top = 18.0
+	sb.texture_margin_bottom = 18.0
+	if gold_highlight:
+		sb.modulate_color = Color(1.25, 0.92, 0.55, 1.0)
+	b.add_theme_stylebox_override("normal", sb)
+	var hb := sb.duplicate() as StyleBoxTexture
+	hb.modulate_color = sb.modulate_color * Color(1.18, 1.18, 1.12, 1.0)
+	b.add_theme_stylebox_override("hover", hb)
+	var pb := sb.duplicate() as StyleBoxTexture
+	pb.modulate_color = sb.modulate_color * Color(0.86, 0.86, 0.90, 1.0)
+	b.add_theme_stylebox_override("pressed", pb)
+	var db := sb.duplicate() as StyleBoxTexture
+	db.modulate_color = Color(0.45, 0.45, 0.52, 0.72)
+	b.add_theme_stylebox_override("disabled", db)
+	return b
+
+
 # ============================================================================
 # 1. ГЛАВНЫЙ ЭКРАН (TITLE SCREEN)
 # ============================================================================
 func _show_title_screen() -> void:
 	_clear_screen()
 	_current_screen_tag = "title"
-	_make_bg("res://assets/backgrounds/party_bg_ruins_pano.png", 0.42)
+	_make_bg("res://assets/ui/title_keyart_bg.png", 0.22)
 
 	var hb := HBoxContainer.new()
 	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hb.offset_left = 90; hb.offset_top = 60; hb.offset_right = -90; hb.offset_bottom = -60
-	hb.add_theme_constant_override("separation", 60)
+	hb.offset_left = 74; hb.offset_top = 36; hb.offset_right = -60; hb.offset_bottom = -36
+	hb.add_theme_constant_override("separation", 36)
 	_screen_root.add_child(hb)
 
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	left.add_theme_constant_override("separation", 18)
+	left.add_theme_constant_override("separation", 12)
 	hb.add_child(left)
+
+	# Ornate Golden Crest Banner holding VAIWU STORY title
+	var crest_wrap := Control.new()
+	crest_wrap.custom_minimum_size = Vector2(680, 198)
+	crest_wrap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	left.add_child(crest_wrap)
+
+	var crest_bg := TextureRect.new()
+	crest_bg.texture = load("res://assets/ui/title_logo_crest.png") as Texture2D
+	crest_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	crest_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	crest_wrap.add_child(crest_bg)
+
+	var title_vb := VBoxContainer.new()
+	title_vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_vb.offset_left = 68; title_vb.offset_right = -68; title_vb.offset_top = 34; title_vb.offset_bottom = -24
+	title_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_vb.add_theme_constant_override("separation", 2)
+	crest_wrap.add_child(title_vb)
 
 	var title := Label.new()
 	title.text = "VAIWU STORY"
-	title.add_theme_font_size_override("font_size", 86)
-	title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
-	left.add_child(title)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 62)
+	title.add_theme_color_override("font_color", Color(1.0, 0.93, 0.56))
+	title.add_theme_color_override("font_outline_color", Color(0.14, 0.06, 0.04, 0.95))
+	title.add_theme_constant_override("outline_size", 6)
+	title_vb.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "Глава 1: Путь Оукхейвена  •  Аниме-RPG  •  v%s" % GameState.APP_VERSION
-	sub.add_theme_font_size_override("font_size", 26)
-	sub.add_theme_color_override("font_color", Color(0.82, 0.88, 1.0))
-	left.add_child(sub)
+	sub.text = "Глава 1: Путь Оукхейвена  •  v%s" % GameState.APP_VERSION
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 21)
+	sub.add_theme_color_override("font_color", Color(0.88, 0.92, 1.0))
+	title_vb.add_child(sub)
 
-	var spacer := Control.new(); spacer.custom_minimum_size = Vector2(0, 20)
-	left.add_child(spacer)
+	var btn_box := VBoxContainer.new()
+	btn_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	btn_box.add_theme_constant_override("separation", 10)
+	left.add_child(btn_box)
 
-	var btn_new := _mk_btn("Новая игра", Color(0.18, 0.60, 0.36), 440, 82, 32)
+	var btn_new := _mk_title_btn("Новая игра", true, 540, 88, 32)
 	btn_new.pressed.connect(func():
 		GameState.reset_new_game()
 		GameState.save_to_slot(0)
 		_open_current_city()
 	)
-	left.add_child(btn_new)
+	btn_box.add_child(btn_new)
 
-	var btn_cont := _mk_btn("Продолжить", Color(0.24, 0.46, 0.82), 440, 78, 30)
+	var btn_cont := _mk_title_btn("Продолжить", false, 540, 80, 29)
 	btn_cont.disabled = not GameState.has_any_save()
 	btn_cont.pressed.connect(func():
 		var latest := GameState.get_latest_slot()
 		if latest >= 0 and GameState.load_from_slot(latest):
 			_open_current_city()
 	)
-	left.add_child(btn_cont)
+	btn_box.add_child(btn_cont)
 
-	var btn_load := _mk_btn("Загрузить", Color(0.32, 0.36, 0.62), 440, 74, 28)
+	var btn_load := _mk_title_btn("Загрузить", false, 540, 76, 27)
 	btn_load.pressed.connect(func(): _show_saves_screen(false, true))
-	left.add_child(btn_load)
+	btn_box.add_child(btn_load)
 
-	var btn_chars := _mk_btn("Персонажи (%d/%d)" % [GameState.unlocked_heroes.size(), GameState.HERO_ORDER.size()], Color(0.52, 0.28, 0.64), 440, 74, 28)
+	var btn_chars := _mk_title_btn("Персонажи (%d/%d)" % [GameState.unlocked_heroes.size(), GameState.HERO_ORDER.size()], false, 540, 76, 27)
 	btn_chars.pressed.connect(func(): _show_characters_screen(true))
-	left.add_child(btn_chars)
+	btn_box.add_child(btn_chars)
 
-	var btn_set := _mk_btn("Настройки", Color(0.26, 0.28, 0.38), 440, 68, 26)
+	var btn_set := _mk_title_btn("Настройки", false, 540, 72, 25)
 	btn_set.pressed.connect(func(): _show_settings_screen(true))
-	left.add_child(btn_set)
+	btn_box.add_child(btn_set)
 
 	var has_upd := bool(_update_info.get("has_update", false))
 	var upd_txt := ("Доступно обновление %s!" % String(_update_info.get("latest_version", ""))) if has_upd else ("Обновления (v%s)" % GameState.APP_VERSION)
-	var btn_upd := _mk_btn(upd_txt, Color(0.86, 0.56, 0.12) if has_upd else Color(0.18, 0.34, 0.46), 440, 64, 24)
+	var btn_upd := _mk_title_btn(upd_txt, false, 540, 70, 24, has_upd)
 	btn_upd.pressed.connect(func(): _show_update_screen(true))
-	left.add_child(btn_upd)
+	btn_box.add_child(btn_upd)
 
-	var right := TextureRect.new()
-	right.texture = load("res://assets/sprites/sprite_rin_battle_idle_00.png") as Texture2D
-	right.custom_minimum_size = Vector2(680, 680)
-	right.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	right.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hb.add_child(right)
+	# Live 60 FPS animated Rin on the right side of the Title Screen!
+	var right_wrap := SubViewportContainer.new()
+	right_wrap.custom_minimum_size = Vector2(620, 620)
+	right_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right_wrap.stretch = true
+	right_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(right_wrap)
+
+	var rvp := SubViewport.new()
+	rvp.size = Vector2i(448, 448)
+	rvp.transparent_bg = true
+	rvp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	right_wrap.add_child(rvp)
+
+	var rig_script := load("res://scripts/hero_skeleton_2d.gd")
+	var title_rig: Node2D = rig_script.new()
+	title_rig.setup("rin")
+	rvp.add_child(title_rig)
 
 
 # ============================================================================

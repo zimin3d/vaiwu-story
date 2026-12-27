@@ -53,7 +53,7 @@ def check_required_files() -> None:
         ep_txt = ep.read_text(encoding="utf-8")
         if "permissions/internet=true" not in ep_txt:
             fail("export_presets.cfg must set permissions/internet=true for in-app updater and API client")
-        for icon_rel in ("assets/icon/app_icon_512.png", "assets/icon/app_icon_192.png", "assets/icon/adaptive_fg_432.png", "assets/icon/adaptive_bg_432.png"):
+        for icon_rel in ("assets/icon/app_icon_512.png", "assets/icon/app_icon_192.png", "assets/icon/adaptive_fg_432.png", "assets/icon/adaptive_bg_432.png", "assets/ui/title_keyart_bg.png", "assets/ui/title_logo_crest.png", "assets/ui/ui_btn_primary.png", "assets/ui/ui_btn_secondary.png"):
             ip = ROOT / icon_rel
             if not ip.is_file() or ip.read_bytes()[:8] != PNG_SIG:
                 fail(f"Missing or invalid launcher icon PNG: {icon_rel}")
