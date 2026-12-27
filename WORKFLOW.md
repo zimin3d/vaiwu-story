@@ -19,10 +19,9 @@
 ### Шаг 1. Постановка (Antigravity)
 1. Выбираем 1–3 независимые задачи из `TASKS.md` (сначала `P0`, затем `P1`, `P2`, `P3`).
 2. Проверяем/уточняем **DoD** и меняем статус задачи в `TASKS.md` на `IN_PROGRESS`.
-3. Создаём изолированный `git worktree` от актуального `main`:
+3. Создаём изолированный `git worktree` от актуального `main` одной командой:
    ```powershell
-   git fetch origin
-   git worktree add -b feat/T-01 ..\vaiwu-story-wt-T-01 main
+   powershell -ExecutionPolicy Bypass -File scripts/new_task_worktree.ps1 -TaskId T-01
    ```
 
 ### Шаг 2. Реализация (OpenCode)
@@ -32,23 +31,19 @@
 После успешного `verify.ps1` переводим статус задачи в `IN_REVIEW`.
 
 ### Шаг 3. Независимое ревью (DeepSeek Harness)
-Передаём в DeepSeek Harness только diff и контекст задачи:
+Запускаем скрипт ревью одной командой (требуется `DEEPSEEK_API_KEY` в окружении или файле `.env`):
 ```powershell
-git diff main..feat/T-01
+powershell -ExecutionPolicy Bypass -File scripts/deepseek_review.ps1 -BaseBranch main -TargetRef feat/T-01 -TaskId T-01
 ```
-Промпт для DeepSeek Harness:
-> Ты независимый код-ревьюер. Проверь `git diff main..feat/T-01` против `AGENTS.md` и DoD задачи `T-01` из `TASKS.md`. Найди: 1) логические баги и софтлоки, 2) крайние случаи (пустые массивы, `null`, битые данные), 3) просадки FPS и утечки узлов, 4) нарушения типизации GDScript 4.3. Выдай короткий список замечаний `file:line — проблема — как исправить` или вердикт `APPROVE`. Ничего не переписывай с нуля.
+Отчёт автоматически сохраняется в `reviews/review_T-01_*.md` и возвращает код `2`, если DeepSeek выдал `REQUEST_CHANGES`.
 
 Если есть замечания — OpenCode исправляет их в той же ветке `feat/T-01` и повторно прогоняет `scripts/verify.ps1`.
 
 ### Шаг 4. Приёмка и мёрж (Antigravity)
 1. Проверяет `scripts/verify.ps1` и прохождение CI (`Build Vaiwu Story APK`).
 2. При UI/геймплейных изменениях ставит APK на планшет по `adb` и снимает скриншот для визуальной проверки.
-3. Мержит ветку в `main`, обновляет статус задачи на `DONE` в `TASKS.md` и удаляет временный worktree:
+3. Мержит ветку в `main`, обновляет статус задачи на `DONE` в `TASKS.md` и удаляет временный worktree одной командой:
    ```powershell
-   git checkout main
-   git merge --no-ff feat/T-01 -m "Merge feat/T-01: <краткое описание>"
-   git worktree remove ..\vaiwu-story-wt-T-01
-   git branch -d feat/T-01
+   powershell -ExecutionPolicy Bypass -File scripts/merge_task.ps1 -TaskId T-01 -Summary "<краткое описание>"
    git push origin main
    ```

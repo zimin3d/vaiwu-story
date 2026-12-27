@@ -3,3 +3,5 @@ build/
 *.apk
 *.keystore
 *.import
+.env
+reviews/
