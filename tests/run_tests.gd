@@ -4,6 +4,10 @@ const GameStateScript := preload("res://scripts/game_state.gd")
 const ApiClientScript := preload("res://scripts/character_api_client.gd")
 const AppUpdaterScript := preload("res://scripts/app_updater.gd")
 const HeroSkeleton2DScript := preload("res://scripts/hero_skeleton_2d.gd")
+const Battle3DScript := preload("res://scripts/battle_3d_party.gd")
+const BattleSurvivalScript := preload("res://scripts/battle_survival.gd")
+const BattleDuelScript := preload("res://scripts/battle_duel.gd")
+const BattleTacticalScript := preload("res://scripts/battle_tactical.gd")
 
 var _passed := 0
 var _failed := 0
@@ -27,6 +31,7 @@ func _init() -> void:
 	_test_api_security_validation()
 	_test_app_updater()
 	_test_hero_skeleton_2d()
+	_test_all_4_battle_modes_start()
 	_test_required_assets_exist()
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -219,3 +224,64 @@ func _test_hero_skeleton_2d() -> void:
 			_assert(anims.has(req), "%s Skeleton2D has '%s' animation" % [s, req])
 		rig.free()
 	gs.free()
+
+
+func _test_all_4_battle_modes_start() -> void:
+	var created_gs := false
+	var gs: Node = root.get_node_or_null("GameState")
+	if gs == null:
+		gs = GameStateScript.new()
+		gs.name = "GameState"
+		root.add_child(gs)
+		created_gs = true
+
+	# 1. Party 3D Battle
+	var b3d: Node3D = Battle3DScript.new()
+	b3d.setup(0, false, ["rin", "tara"])
+	root.add_child(b3d)
+	b3d._process(0.016)
+	_assert(b3d._cam != null and b3d._cam.current, "Battle3D creates active current Camera3D")
+	_assert(b3d._heroes.size() == 2 and b3d._enemies.size() == 3, "Battle3D spawns 2 heroes and 3 enemies")
+	_assert(b3d._heroes[1]["atk_frames"].size() >= 16, "Battle3D loads Tara's 16-frame HQ attack animation")
+	root.remove_child(b3d)
+	b3d.free()
+
+	# 2. Survival Battle
+	var bsurv: Control = BattleSurvivalScript.new()
+	bsurv.setup("rin")
+	root.add_child(bsurv)
+	bsurv._process(0.016)
+	var surv_bg := bsurv.get_node_or_null("GroundBg") as TextureRect
+	_assert(surv_bg != null and surv_bg.texture != null, "BattleSurvival renders GroundBg texture (no grey screen)")
+	_assert(bsurv._hero_spr != null and bsurv._hero_spr.texture != null, "BattleSurvival renders heroine sprite")
+	root.remove_child(bsurv)
+	bsurv.free()
+
+	# 3. 1v1 Arena Duel
+	var bduel: Control = BattleDuelScript.new()
+	bduel.setup("tara")
+	root.add_child(bduel)
+	bduel._process(0.016)
+	var duel_bg := bduel.get_node_or_null("ArenaBg") as TextureRect
+	_assert(duel_bg != null and duel_bg.texture != null, "BattleDuel renders ArenaBg texture (no grey screen)")
+	_assert(bduel._hero_spr != null and bduel._hero_spr.texture != null, "BattleDuel renders heroine sprite")
+	var hp_before: float = bduel._boss_hp
+	bduel._turn("atk")
+	_assert(bduel._boss_hp < hp_before, "BattleDuel attack action reduces boss HP")
+	root.remove_child(bduel)
+	bduel.free()
+
+	# 4. 6x4 Tactical Battle
+	var btac: Control = BattleTacticalScript.new()
+	btac.setup(["rin", "tara"])
+	root.add_child(btac)
+	var tac_bg := btac.get_node_or_null("TacticalBg") as TextureRect
+	_assert(tac_bg != null and tac_bg.texture != null, "BattleTactical renders TacticalBg texture (no grey screen)")
+	_assert(btac._cell_btns.size() == 24, "BattleTactical builds 6x4 (24-cell) grid")
+	_assert(btac._heroes.size() == 2 and btac._enemies.size() == 3, "BattleTactical spawns 2 heroes and 3 enemies")
+	root.remove_child(btac)
+	btac.free()
+
+	if created_gs:
+		root.remove_child(gs)
+		gs.free()

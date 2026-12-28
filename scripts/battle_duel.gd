@@ -2,7 +2,7 @@ extends Control
 
 signal battle_finished(victory: bool, rewards: Dictionary)
 
-const HeroSkeleton2DScript := preload("res://scripts/hero_skeleton_2d.gd")
+const UiThemeScript := preload("res://scripts/ui_theme.gd")
 
 var hero_slug: String = "rin"
 var _hero_hp: float = 220.0
@@ -13,14 +13,18 @@ var _guard := false
 var _ult_charge := 35
 var _elapsed := 0.0
 var _boss_shake := 0.0
+var _hero_atk_timer := 0.0
+var _hero_hit_flash := 0.0
 
 var _log_lbl: Label
 var _hero_bar: ProgressBar
 var _boss_bar: ProgressBar
 var _ult_btn: Button
 var _pot_btn: Button
-var _hero_rig: Node2D
+var _hero_spr: TextureRect
 var _boss_spr: TextureRect
+var _idle_frames: Array[Texture2D] = []
+var _atk_frames: Array[Texture2D] = []
 
 
 func setup(slug: String) -> void:
@@ -30,10 +34,28 @@ func setup(slug: String) -> void:
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	clip_contents = true
-	_hero_max = float(GameState.get_hero_hp(hero_slug))
+	var gs := get_node_or_null("/root/GameState")
+	_hero_max = float(gs.get_hero_hp(hero_slug)) if gs != null else 220.0
 	_hero_hp = _hero_max
 
+	for f in 24:
+		var ip := "res://assets/sprites/sprite_%s_battle_idle_%02d.png" % [hero_slug, f]
+		if ResourceLoader.exists(ip):
+			var ti := load(ip) as Texture2D
+			if ti != null: _idle_frames.append(ti)
+		var ap := "res://assets/sprites/sprite_%s_battle_attack_%02d.png" % [hero_slug, f]
+		if ResourceLoader.exists(ap):
+			var ta := load(ap) as Texture2D
+			if ta != null: _atk_frames.append(ta)
+
+	var base_bg := ColorRect.new()
+	base_bg.color = Color(0.08, 0.09, 0.16, 1.0)
+	base_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(base_bg)
+
 	var bg := TextureRect.new()
+	bg.name = "ArenaBg"
 	bg.texture = load("res://assets/backgrounds/party_bg_ruins_pano.png") as Texture2D
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -42,26 +64,29 @@ func _ready() -> void:
 	add_child(bg)
 
 	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.05, 0.12, 0.50)
+	shade.color = Color(0.05, 0.05, 0.12, 0.44)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vb.offset_left = 48; vb.offset_top = 28; vb.offset_right = -48; vb.offset_bottom = -28
-	vb.add_theme_constant_override("separation", 18)
+	vb.offset_left = 48; vb.offset_top = 24; vb.offset_right = -48; vb.offset_bottom = -24
+	vb.add_theme_constant_override("separation", 16)
 	add_child(vb)
 
-	var hname := String(GameState.hero_db.get(hero_slug, {}).get("name", hero_slug.capitalize()))
+	var hname := String(gs.hero_db.get(hero_slug, {}).get("name", hero_slug.capitalize())) if gs != null else hero_slug.capitalize()
+	var hdr_p := PanelContainer.new()
+	hdr_p.add_theme_stylebox_override("panel", UiThemeScript.make_header_box())
+	vb.add_child(hdr_p)
+
 	var title := Label.new()
 	title.text = "ДУЭЛЬ НА АРЕНЕ  —  %s vs КАМЕННЫЙ ЧЕМПИОН" % hname.to_upper()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 36)
-	title.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
-	vb.add_child(title)
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48))
+	hdr_p.add_child(title)
 
-	# Centered Arena container (adapts cleanly to 16:9, 16:10, and 4:3 screens!)
 	var arena := HBoxContainer.new()
 	arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	arena.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -107,21 +132,13 @@ func _ready() -> void:
 	hlbl.add_theme_color_override("font_color", Color(0.55, 0.94, 1.0))
 	hero_box.add_child(hlbl)
 
-	# Live 60 FPS Skeleton2D heroine in Duel!
-	var svc := SubViewportContainer.new()
-	svc.custom_minimum_size = Vector2(340, 340)
-	svc.stretch = true
-	hero_box.add_child(svc)
-
-	var vp := SubViewport.new()
-	vp.size = Vector2i(448, 448)
-	vp.transparent_bg = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	svc.add_child(vp)
-
-	_hero_rig = HeroSkeleton2DScript.new()
-	_hero_rig.setup(hero_slug)
-	vp.add_child(_hero_rig)
+	# Direct multi-frame animated heroine (NO SubViewport -> 100% crash-free on Adreno 710!)
+	_hero_spr = TextureRect.new()
+	_hero_spr.texture = _idle_frames[0] if _idle_frames.size() > 0 else null
+	_hero_spr.custom_minimum_size = Vector2(340, 340)
+	_hero_spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hero_spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hero_box.add_child(_hero_spr)
 
 	_hero_bar = ProgressBar.new()
 	_hero_bar.custom_minimum_size = Vector2(300, 28)
@@ -131,21 +148,23 @@ func _ready() -> void:
 	_log_lbl = Label.new()
 	_log_lbl.text = "Твой ход! Выбери действие."
 	_log_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_log_lbl.add_theme_font_size_override("font_size", 28)
+	_log_lbl.add_theme_font_size_override("font_size", 26)
+	_log_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.10, 0.95))
+	_log_lbl.add_theme_constant_override("outline_size", 4)
 	vb.add_child(_log_lbl)
 
-	# Responsive full-width button row (NEVER overflows horizontally!)
 	var btns := HBoxContainer.new()
 	btns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btns.add_theme_constant_override("separation", 12)
 	btns.custom_minimum_size = Vector2(0, 86)
 	vb.add_child(btns)
 
-	btns.add_child(_mk_btn("Удар", Color(0.22, 0.48, 0.86), func(): _turn("atk")))
+	var pots := int(gs.potions) if gs != null else 3
+	btns.add_child(_mk_btn("Удар", Color(0.22, 0.48, 0.86), func(): _turn("atk"), true))
 	btns.add_child(_mk_btn("Блок (+Заряд)", Color(0.28, 0.42, 0.56), func(): _turn("guard")))
 	_ult_btn = _mk_btn("Ульта (35%)", Color(0.90, 0.56, 0.14), func(): _turn("ult"))
 	btns.add_child(_ult_btn)
-	_pot_btn = _mk_btn("Зелье (%d)" % GameState.potions, Color(0.18, 0.62, 0.42), func(): _turn("pot"))
+	_pot_btn = _mk_btn("Зелье (%d)" % pots, Color(0.18, 0.62, 0.42), func(): _turn("pot"))
 	btns.add_child(_pot_btn)
 	btns.add_child(_mk_btn("Отступить", Color(0.54, 0.22, 0.24), func(): battle_finished.emit(false, {})))
 	_refresh()
@@ -159,28 +178,41 @@ func _process(delta: float) -> void:
 			_boss_spr.modulate = Color(1.0, 0.55, 0.55)
 		else:
 			_boss_spr.modulate = Color.WHITE
+	if _hero_spr != null:
+		if _hero_hit_flash > 0.0:
+			_hero_hit_flash -= delta
+			_hero_spr.modulate = Color(1.0, 0.55, 0.55)
+		else:
+			_hero_spr.modulate = Color.WHITE
+		if _hero_atk_timer > 0.0:
+			_hero_atk_timer = maxf(0.0, _hero_atk_timer - delta)
+			if _atk_frames.size() > 0:
+				var p := clampf(1.0 - (_hero_atk_timer / 0.64), 0.0, 1.0)
+				_hero_spr.texture = _atk_frames[clampi(int(p * _atk_frames.size()), 0, _atk_frames.size() - 1)]
+		elif _idle_frames.size() > 0:
+			_hero_spr.texture = _idle_frames[int(_elapsed * 8.0) % _idle_frames.size()]
 
 
-func _mk_btn(t: String, col: Color, cb: Callable) -> Button:
+func _mk_btn(t: String, col: Color, cb: Callable, primary: bool = false) -> Button:
 	var b := Button.new()
 	b.text = t
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, 82)
 	b.add_theme_font_size_override("font_size", 24)
-	var sb := StyleBoxFlat.new(); sb.bg_color = col; sb.set_corner_radius_all(14)
-	b.add_theme_stylebox_override("normal", sb)
+	UiThemeScript.style_button(b, col, primary)
 	b.pressed.connect(cb)
 	return b
 
 
 func _turn(act: String) -> void:
 	_guard = false
-	var atk := GameState.get_hero_atk(hero_slug)
+	var gs := get_node_or_null("/root/GameState")
+	var atk := int(gs.get_hero_atk(hero_slug)) if gs != null else 38
 	if act == "atk":
 		var d := int(atk * 1.9)
 		_boss_hp -= float(d)
 		_boss_shake = 0.22
-		if _hero_rig != null: _hero_rig.play_anim("attack")
+		_hero_atk_timer = 0.64
 		_ult_charge = mini(100, _ult_charge + 35)
 		_log_lbl.text = "Ты нанёс %d урона!" % d
 	elif act == "guard":
@@ -193,11 +225,11 @@ func _turn(act: String) -> void:
 		var d := int(atk * 4.2)
 		_boss_hp -= float(d)
 		_boss_shake = 0.35
-		if _hero_rig != null: _hero_rig.play_anim("ult")
+		_hero_atk_timer = 0.64
 		_log_lbl.text = "СУПЕРУДАР! %d урона!" % d
 	elif act == "pot":
-		if GameState.potions <= 0: return
-		GameState.potions -= 1
+		if gs == null or int(gs.potions) <= 0: return
+		gs.potions -= 1
 		_hero_hp = minf(_hero_max, _hero_hp + 110.0)
 		_log_lbl.text = "Использовано зелье (+110 HP)!"
 
@@ -208,8 +240,7 @@ func _turn(act: String) -> void:
 	var bdmg := randi_range(28, 42)
 	if _guard: bdmg = int(float(bdmg) * 0.4)
 	_hero_hp -= float(bdmg)
-	if act != "atk" and act != "ult" and _hero_rig != null:
-		_hero_rig.play_anim("hit")
+	_hero_hit_flash = 0.22
 	_log_lbl.text += "  Чемпион ударил на -%d HP." % bdmg
 	if _hero_hp <= 0.0:
 		battle_finished.emit(false, {})
@@ -218,9 +249,11 @@ func _turn(act: String) -> void:
 
 
 func _refresh() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	var pots := int(gs.potions) if gs != null else 0
 	_hero_bar.value = _hero_hp
 	_boss_bar.value = _boss_hp
 	_ult_btn.disabled = _ult_charge < 100
 	_ult_btn.text = "УЛЬТА!" if _ult_charge >= 100 else "Ульта (%d%%)" % _ult_charge
-	_pot_btn.disabled = GameState.potions <= 0
-	_pot_btn.text = "Зелье (%d)" % GameState.potions
+	_pot_btn.disabled = pots <= 0
+	_pot_btn.text = "Зелье (%d)" % pots

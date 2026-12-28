@@ -2,7 +2,7 @@ extends Control
 
 signal battle_finished(victory: bool, rewards: Dictionary)
 
-const HeroSkeleton2DScript := preload("res://scripts/hero_skeleton_2d.gd")
+const UiThemeScript := preload("res://scripts/ui_theme.gd")
 
 const COLS := 6
 const ROWS := 4
@@ -36,24 +36,21 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	clip_contents = true
 
-	# Tiled stone/ruins battlefield backdrop
-	var floor_tex := load("res://assets/floors/floor_ruins.png") as Texture2D
-	var bg_grid := GridContainer.new()
-	bg_grid.columns = 4
-	bg_grid.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg_grid.add_theme_constant_override("h_separation", 0)
-	bg_grid.add_theme_constant_override("v_separation", 0)
-	bg_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg_grid)
-	for _i in 8:
-		var t := TextureRect.new()
-		t.texture = floor_tex
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_SCALE
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bg_grid.add_child(t)
+	# Solid ruins base color + bulletproof KEEP_ASPECT_COVERED backdrop (never collapses to grey!)
+	var base_bg := ColorRect.new()
+	base_bg.color = Color(0.10, 0.11, 0.16, 1.0)
+	base_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	base_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(base_bg)
+
+	var bg := TextureRect.new()
+	bg.name = "TacticalBg"
+	bg.texture = load("res://assets/floors/floor_ruins.png") as Texture2D
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
 
 	var shade := ColorRect.new()
 	shade.color = Color(0.04, 0.05, 0.10, 0.42)
@@ -158,8 +155,7 @@ func _mk_btn(t: String, col: Color, w: float, h: float, fsz: int) -> Button:
 	b.text = t
 	b.custom_minimum_size = Vector2(w, h)
 	b.add_theme_font_size_override("font_size", fsz)
-	var sb := StyleBoxFlat.new(); sb.bg_color = col; sb.set_corner_radius_all(12)
-	b.add_theme_stylebox_override("normal", sb)
+	UiThemeScript.style_button(b, col, false)
 	return b
 
 

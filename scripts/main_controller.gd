@@ -1537,7 +1537,7 @@ func _show_solo_hero_picker(mode: String, chosen_slug: String = "") -> void:
 	_screen_root.add_child(vb)
 
 	var title := Label.new()
-	title.text = "🌪 ВЫБЕРИ ГЕРОИНЮ ДЛЯ ВЫЖИВАНИЯ" if mode == "survival" else "🏆 ВЫБЕРИ ГЕРОИНЮ ДЛЯ ДУЭЛИ 1-НА-1"
+	title.text = "ВЫБЕРИ ГЕРОИНЮ ДЛЯ ВЫЖИВАНИЯ" if mode == "survival" else "ВЫБЕРИ ГЕРОИНЮ ДЛЯ ДУЭЛИ 1-НА-1"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 38)
 	title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48))
@@ -1617,7 +1617,7 @@ func _show_solo_hero_picker(mode: String, chosen_slug: String = "") -> void:
 	foot.add_child(b_back)
 
 	var aname := String(GameState.hero_db[active_slug]["name"])
-	var b_go := _mk_btn("⚔️ В бой за %s!" % aname, Color(0.18, 0.62, 0.36), 480, 76, 28)
+	var b_go := _mk_btn("В бой за %s!" % aname, Color(0.18, 0.62, 0.36), 480, 76, 28)
 	b_go.pressed.connect(func():
 		if mode == "survival": _start_survival_battle(active_slug)
 		else: _start_duel_battle(active_slug)
