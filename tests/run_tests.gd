@@ -235,9 +235,11 @@ func _test_all_4_battle_modes_start() -> void:
 		root.add_child(gs)
 		created_gs = true
 
+	var test_party: Array[String] = ["rin", "tara"]
+
 	# 1. Party 3D Battle
 	var b3d: Node3D = Battle3DScript.new()
-	b3d.setup(0, false, ["rin", "tara"])
+	b3d.setup(0, false, test_party)
 	root.add_child(b3d)
 	b3d._process(0.016)
 	_assert(b3d._cam != null and b3d._cam.current, "Battle3D creates active current Camera3D")
@@ -273,7 +275,7 @@ func _test_all_4_battle_modes_start() -> void:
 
 	# 4. 6x4 Tactical Battle
 	var btac: Control = BattleTacticalScript.new()
-	btac.setup(["rin", "tara"])
+	btac.setup(test_party)
 	root.add_child(btac)
 	var tac_bg := btac.get_node_or_null("TacticalBg") as TextureRect
 	_assert(tac_bg != null and tac_bg.texture != null, "BattleTactical renders TacticalBg texture (no grey screen)")
