@@ -33,8 +33,8 @@ func setup(p_party: Array[String]) -> void:
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	clip_contents = true
+	anchor_left = 0.0; anchor_top = 0.0; anchor_right = 1.0; anchor_bottom = 1.0
+	offset_left = 0.0; offset_top = 0.0; offset_right = 0.0; offset_bottom = 0.0
 
 	# Solid ruins base color + bulletproof KEEP_ASPECT_COVERED backdrop (never collapses to grey!)
 	var base_bg := ColorRect.new()

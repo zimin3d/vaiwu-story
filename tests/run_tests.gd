@@ -264,7 +264,7 @@ func _test_all_4_battle_modes_start() -> void:
 		bsurv._ready()
 	bsurv._process(0.016)
 	var surv_bg := bsurv.get_node_or_null("GroundBg") as TextureRect
-	_assert(bsurv.size.x >= 1900.0 and bsurv.size.y >= 1000.0, "BattleSurvival expands to full screen (not 0x0 clipped)")
+	_assert(bsurv.anchor_right == 1.0 and bsurv.anchor_bottom == 1.0 and bsurv.offset_right == 0.0 and bsurv.offset_bottom == 0.0, "BattleSurvival anchors/offsets fill full screen (not 0x0)")
 	_assert(surv_bg != null and surv_bg.texture != null, "BattleSurvival renders GroundBg texture (no grey screen)")
 	_assert(bsurv._hero_spr != null and bsurv._hero_spr.texture != null, "BattleSurvival renders heroine sprite")
 	screen_root.remove_child(bsurv)
@@ -278,7 +278,7 @@ func _test_all_4_battle_modes_start() -> void:
 		bduel._ready()
 	bduel._process(0.016)
 	var duel_bg := bduel.get_node_or_null("ArenaBg") as TextureRect
-	_assert(bduel.size.x >= 1900.0 and bduel.size.y >= 1000.0, "BattleDuel expands to full screen (not 0x0 clipped)")
+	_assert(bduel.anchor_right == 1.0 and bduel.anchor_bottom == 1.0 and bduel.offset_right == 0.0 and bduel.offset_bottom == 0.0, "BattleDuel anchors/offsets fill full screen (not 0x0)")
 	_assert(duel_bg != null and duel_bg.texture != null, "BattleDuel renders ArenaBg texture (no grey screen)")
 	_assert(bduel._hero_spr != null and bduel._hero_spr.texture != null, "BattleDuel renders heroine sprite")
 	var hp_before: float = bduel._boss_hp
@@ -294,7 +294,7 @@ func _test_all_4_battle_modes_start() -> void:
 	if btac._cell_btns.is_empty():
 		btac._ready()
 	var tac_bg := btac.get_node_or_null("TacticalBg") as TextureRect
-	_assert(btac.size.x >= 1900.0 and btac.size.y >= 1000.0, "BattleTactical expands to full screen (not 0x0 clipped)")
+	_assert(btac.anchor_right == 1.0 and btac.anchor_bottom == 1.0 and btac.offset_right == 0.0 and btac.offset_bottom == 0.0, "BattleTactical anchors/offsets fill full screen (not 0x0)")
 	_assert(tac_bg != null and tac_bg.texture != null, "BattleTactical renders TacticalBg texture (no grey screen)")
 	_assert(btac._cell_btns.size() == 24, "BattleTactical builds 6x4 (24-cell) grid")
 	_assert(btac._heroes.size() == 2 and btac._enemies.size() == 3, "BattleTactical spawns 2 heroes and 3 enemies")

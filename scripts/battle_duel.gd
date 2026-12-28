@@ -32,8 +32,8 @@ func setup(slug: String) -> void:
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	clip_contents = true
+	anchor_left = 0.0; anchor_top = 0.0; anchor_right = 1.0; anchor_bottom = 1.0
+	offset_left = 0.0; offset_top = 0.0; offset_right = 0.0; offset_bottom = 0.0
 	var gs := get_node_or_null("/root/GameState")
 	_hero_max = float(gs.get_hero_hp(hero_slug)) if gs != null else 220.0
 	_hero_hp = _hero_max
