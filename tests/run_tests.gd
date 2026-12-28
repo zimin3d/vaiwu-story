@@ -233,6 +233,8 @@ func _test_all_4_battle_modes_start() -> void:
 		gs = GameStateScript.new()
 		gs.name = "GameState"
 		root.add_child(gs)
+		if gs.hero_db.is_empty():
+			gs._ready()
 		created_gs = true
 
 	var test_party: Array[String] = ["rin", "tara"]
@@ -241,6 +243,8 @@ func _test_all_4_battle_modes_start() -> void:
 	var b3d: Node3D = Battle3DScript.new()
 	b3d.setup(0, false, test_party)
 	root.add_child(b3d)
+	if b3d._cam == null:
+		b3d._ready()
 	b3d._process(0.016)
 	_assert(b3d._cam != null and b3d._cam.current, "Battle3D creates active current Camera3D")
 	_assert(b3d._heroes.size() == 2 and b3d._enemies.size() == 3, "Battle3D spawns 2 heroes and 3 enemies")
@@ -252,6 +256,8 @@ func _test_all_4_battle_modes_start() -> void:
 	var bsurv: Control = BattleSurvivalScript.new()
 	bsurv.setup("rin")
 	root.add_child(bsurv)
+	if bsurv._hero_spr == null:
+		bsurv._ready()
 	bsurv._process(0.016)
 	var surv_bg := bsurv.get_node_or_null("GroundBg") as TextureRect
 	_assert(surv_bg != null and surv_bg.texture != null, "BattleSurvival renders GroundBg texture (no grey screen)")
@@ -263,6 +269,8 @@ func _test_all_4_battle_modes_start() -> void:
 	var bduel: Control = BattleDuelScript.new()
 	bduel.setup("tara")
 	root.add_child(bduel)
+	if bduel._hero_spr == null:
+		bduel._ready()
 	bduel._process(0.016)
 	var duel_bg := bduel.get_node_or_null("ArenaBg") as TextureRect
 	_assert(duel_bg != null and duel_bg.texture != null, "BattleDuel renders ArenaBg texture (no grey screen)")
@@ -277,6 +285,8 @@ func _test_all_4_battle_modes_start() -> void:
 	var btac: Control = BattleTacticalScript.new()
 	btac.setup(test_party)
 	root.add_child(btac)
+	if btac._cell_btns.is_empty():
+		btac._ready()
 	var tac_bg := btac.get_node_or_null("TacticalBg") as TextureRect
 	_assert(tac_bg != null and tac_bg.texture != null, "BattleTactical renders TacticalBg texture (no grey screen)")
 	_assert(btac._cell_btns.size() == 24, "BattleTactical builds 6x4 (24-cell) grid")
