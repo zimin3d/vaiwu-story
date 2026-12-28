@@ -54,13 +54,13 @@ func _ready() -> void:
 	base_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(base_bg)
 
-	# Full-screen forest ground texture using bulletproof KEEP_ASPECT_COVERED
+	# Full-screen tiled forest ground (crisp 1:1 seamless tiling!)
 	var bg := TextureRect.new()
 	bg.name = "GroundBg"
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_TILE
 	bg.texture = load("res://assets/floors/floor_forest.png") as Texture2D
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
@@ -86,11 +86,11 @@ func _ready() -> void:
 			if ta != null: _atk_frames.append(ta)
 
 	_hero_spr = TextureRect.new()
-	_hero_spr.texture = _idle_frames[0] if _idle_frames.size() > 0 else null
-	_hero_spr.size = Vector2(180, 180)
-	_hero_spr.custom_minimum_size = Vector2(180, 180)
 	_hero_spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hero_spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hero_spr.texture = _idle_frames[0] if _idle_frames.size() > 0 else null
+	_hero_spr.custom_minimum_size = Vector2(180, 180)
+	_hero_spr.size = Vector2(180, 180)
 	_hero_spr.position = _hero_pos - Vector2(90, 90)
 	_hero_spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hero_spr.z_index = 10
@@ -213,12 +213,12 @@ func _process(delta: float) -> void:
 			Vector2(60, randf_range(120, vp.y - 100)) if edge == 2 else Vector2(vp.x - 60, randf_range(120, vp.y - 100))
 		))
 		var tr := TextureRect.new()
-		tr.texture = _slime_tex if randf() < 0.6 else _bat_tex
-		tr.custom_minimum_size = Vector2(96, 96)
-		tr.size = Vector2(96, 96)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.position = p - Vector2(48, 48)
+		tr.texture = _slime_tex if randf() < 0.6 else _bat_tex
+		tr.custom_minimum_size = Vector2(104, 104)
+		tr.size = Vector2(104, 104)
+		tr.position = p - Vector2(52, 52)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(tr)
 		_enemies.append({"node": tr, "pos": p, "hp": 45.0, "phase": randf() * TAU})
@@ -233,10 +233,11 @@ func _process(delta: float) -> void:
 			var d := _hero_pos.distance_to(e["pos"] as Vector2)
 			if d < bd: bd = d; best = e
 		var b := TextureRect.new()
+		b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		b.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		b.texture = _orb_tex
 		b.custom_minimum_size = Vector2(44, 44)
 		b.size = Vector2(44, 44)
-		b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		b.position = _hero_pos - Vector2(22, 22)
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(b)

@@ -108,10 +108,11 @@ func _ready() -> void:
 	enemy_box.add_child(elbl)
 
 	_boss_spr = TextureRect.new()
-	_boss_spr.texture = load("res://assets/sprites/monster_golem_side.png") as Texture2D
-	_boss_spr.custom_minimum_size = Vector2(320, 320)
 	_boss_spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_boss_spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_boss_spr.texture = load("res://assets/sprites/monster_golem_side.png") as Texture2D
+	_boss_spr.custom_minimum_size = Vector2(320, 320)
+	_boss_spr.size = Vector2(320, 320)
 	enemy_box.add_child(_boss_spr)
 
 	_boss_bar = ProgressBar.new()
@@ -134,10 +135,11 @@ func _ready() -> void:
 
 	# Direct multi-frame animated heroine (NO SubViewport -> 100% crash-free on Adreno 710!)
 	_hero_spr = TextureRect.new()
-	_hero_spr.texture = _idle_frames[0] if _idle_frames.size() > 0 else null
-	_hero_spr.custom_minimum_size = Vector2(340, 340)
 	_hero_spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hero_spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hero_spr.texture = _idle_frames[0] if _idle_frames.size() > 0 else null
+	_hero_spr.custom_minimum_size = Vector2(340, 340)
+	_hero_spr.size = Vector2(340, 340)
 	hero_box.add_child(_hero_spr)
 
 	_hero_bar = ProgressBar.new()

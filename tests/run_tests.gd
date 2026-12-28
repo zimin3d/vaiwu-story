@@ -267,6 +267,7 @@ func _test_all_4_battle_modes_start() -> void:
 	_assert(bsurv.anchor_right == 1.0 and bsurv.anchor_bottom == 1.0 and bsurv.offset_right == 0.0 and bsurv.offset_bottom == 0.0, "BattleSurvival anchors/offsets fill full screen (not 0x0)")
 	_assert(surv_bg != null and surv_bg.texture != null, "BattleSurvival renders GroundBg texture (no grey screen)")
 	_assert(bsurv._hero_spr != null and bsurv._hero_spr.texture != null, "BattleSurvival renders heroine sprite")
+	_assert(bsurv._hero_spr.size.x <= 200.0 and bsurv._hero_spr.size.y <= 200.0, "BattleSurvival hero sprite keeps 180x180 size (not 448x448)")
 	screen_root.remove_child(bsurv)
 	bsurv.free()
 
