@@ -252,47 +252,57 @@ func _test_all_4_battle_modes_start() -> void:
 	root.remove_child(b3d)
 	b3d.free()
 
+	var screen_root := Control.new()
+	screen_root.size = Vector2(1920, 1080)
+	root.add_child(screen_root)
+
 	# 2. Survival Battle
 	var bsurv: Control = BattleSurvivalScript.new()
 	bsurv.setup("rin")
-	root.add_child(bsurv)
+	screen_root.add_child(bsurv)
 	if bsurv._hero_spr == null:
 		bsurv._ready()
 	bsurv._process(0.016)
 	var surv_bg := bsurv.get_node_or_null("GroundBg") as TextureRect
+	_assert(bsurv.size.x >= 1900.0 and bsurv.size.y >= 1000.0, "BattleSurvival expands to full screen (not 0x0 clipped)")
 	_assert(surv_bg != null and surv_bg.texture != null, "BattleSurvival renders GroundBg texture (no grey screen)")
 	_assert(bsurv._hero_spr != null and bsurv._hero_spr.texture != null, "BattleSurvival renders heroine sprite")
-	root.remove_child(bsurv)
+	screen_root.remove_child(bsurv)
 	bsurv.free()
 
 	# 3. 1v1 Arena Duel
 	var bduel: Control = BattleDuelScript.new()
 	bduel.setup("tara")
-	root.add_child(bduel)
+	screen_root.add_child(bduel)
 	if bduel._hero_spr == null:
 		bduel._ready()
 	bduel._process(0.016)
 	var duel_bg := bduel.get_node_or_null("ArenaBg") as TextureRect
+	_assert(bduel.size.x >= 1900.0 and bduel.size.y >= 1000.0, "BattleDuel expands to full screen (not 0x0 clipped)")
 	_assert(duel_bg != null and duel_bg.texture != null, "BattleDuel renders ArenaBg texture (no grey screen)")
 	_assert(bduel._hero_spr != null and bduel._hero_spr.texture != null, "BattleDuel renders heroine sprite")
 	var hp_before: float = bduel._boss_hp
 	bduel._turn("atk")
 	_assert(bduel._boss_hp < hp_before, "BattleDuel attack action reduces boss HP")
-	root.remove_child(bduel)
+	screen_root.remove_child(bduel)
 	bduel.free()
 
 	# 4. 6x4 Tactical Battle
 	var btac: Control = BattleTacticalScript.new()
 	btac.setup(test_party)
-	root.add_child(btac)
+	screen_root.add_child(btac)
 	if btac._cell_btns.is_empty():
 		btac._ready()
 	var tac_bg := btac.get_node_or_null("TacticalBg") as TextureRect
+	_assert(btac.size.x >= 1900.0 and btac.size.y >= 1000.0, "BattleTactical expands to full screen (not 0x0 clipped)")
 	_assert(tac_bg != null and tac_bg.texture != null, "BattleTactical renders TacticalBg texture (no grey screen)")
 	_assert(btac._cell_btns.size() == 24, "BattleTactical builds 6x4 (24-cell) grid")
 	_assert(btac._heroes.size() == 2 and btac._enemies.size() == 3, "BattleTactical spawns 2 heroes and 3 enemies")
-	root.remove_child(btac)
+	screen_root.remove_child(btac)
 	btac.free()
+
+	root.remove_child(screen_root)
+	screen_root.free()
 
 	if created_gs:
 		root.remove_child(gs)

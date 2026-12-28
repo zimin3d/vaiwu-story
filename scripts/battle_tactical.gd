@@ -33,7 +33,7 @@ func setup(p_party: Array[String]) -> void:
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	clip_contents = true
 
 	# Solid ruins base color + bulletproof KEEP_ASPECT_COVERED backdrop (never collapses to grey!)

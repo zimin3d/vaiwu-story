@@ -1628,6 +1628,7 @@ func _show_solo_hero_picker(mode: String, chosen_slug: String = "") -> void:
 func _start_survival_battle(hero_slug: String = "") -> void:
 	_clear_screen()
 	var b: Control = BattleSurvivalScript.new()
+	b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.setup(hero_slug if not hero_slug.is_empty() else String(GameState.party[0]))
 	b.battle_finished.connect(_on_battle_finished)
 	_active_battle = b
@@ -1637,6 +1638,7 @@ func _start_survival_battle(hero_slug: String = "") -> void:
 func _start_duel_battle(hero_slug: String = "") -> void:
 	_clear_screen()
 	var b: Control = BattleDuelScript.new()
+	b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.setup(hero_slug if not hero_slug.is_empty() else String(GameState.party[0]))
 	b.battle_finished.connect(_on_battle_finished)
 	_active_battle = b
@@ -1646,6 +1648,7 @@ func _start_duel_battle(hero_slug: String = "") -> void:
 func _start_tactical_battle() -> void:
 	_clear_screen()
 	var b: Control = BattleTacticalScript.new()
+	b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.setup(GameState.party)
 	b.battle_finished.connect(_on_battle_finished)
 	_active_battle = b
