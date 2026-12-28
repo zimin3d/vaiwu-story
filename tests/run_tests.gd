@@ -242,7 +242,7 @@ func _test_all_4_battle_modes_start() -> void:
 	b3d._process(0.016)
 	_assert(b3d._cam != null and b3d._cam.current, "Battle3D creates active current Camera3D")
 	_assert(b3d._heroes.size() == 2 and b3d._enemies.size() == 3, "Battle3D spawns 2 heroes and 3 enemies")
-	_assert(b3d._heroes[1]["atk_frames"].size() >= 16, "Battle3D loads Tara's 16-frame HQ attack animation")
+	_assert(b3d._heroes[1]["attack"].size() >= 16, "Battle3D loads Tara's 16-frame HQ attack animation")
 	root.remove_child(b3d)
 	b3d.free()
 

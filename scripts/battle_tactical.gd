@@ -160,14 +160,15 @@ func _mk_btn(t: String, col: Color, w: float, h: float, fsz: int) -> Button:
 
 
 func _spawn_units() -> void:
+	var gs := get_node_or_null("/root/GameState")
 	var hero_spawns := [Vector2i(5, 1), Vector2i(5, 2), Vector2i(4, 0)]
 	for i in min(party_slugs.size(), 3):
 		var slug: String = party_slugs[i]
-		var spec: Dictionary = GameState.hero_db.get(slug, GameState.HERO_DB["rin"])
-		var mhp := float(GameState.get_hero_hp(slug))
+		var spec: Dictionary = gs.hero_db.get(slug, gs.HERO_DB["rin"]) if gs != null else {"name": slug.capitalize()}
+		var mhp := float(gs.get_hero_hp(slug)) if gs != null else 220.0
 		_heroes.append({
 			"slug": slug, "name": String(spec["name"]), "cell": hero_spawns[i],
-			"hp": mhp, "max_hp": mhp, "atk": float(GameState.get_hero_atk(slug)),
+			"hp": mhp, "max_hp": mhp, "atk": float(gs.get_hero_atk(slug)) if gs != null else 38.0,
 			"move_range": 2, "atk_range": 3 if RANGED_SLUGS.has(slug) else 1,
 			"moved": false, "acted": false, "skill_cd": 0, "dead": false,
 		})
@@ -267,7 +268,9 @@ func _use_tactical_skill() -> void:
 	if ah.is_empty() or bool(ah["acted"]) or int(ah["skill_cd"]) > 0:
 		return
 	var hit_any := false
-	var dmg := int(float(ah["atk"]) * 1.65 * GameState.get_hero_skill_mult(String(ah["slug"])))
+	var gs := get_node_or_null("/root/GameState")
+	var smult := float(gs.get_hero_skill_mult(String(ah["slug"]))) if gs != null else 1.0
+	var dmg := int(float(ah["atk"]) * 1.65 * smult)
 	for e in _enemies:
 		if not bool(e["dead"]) and _manhattan(ah["cell"] as Vector2i, e["cell"] as Vector2i) <= int(ah["atk_range"]) + 1:
 			e["hp"] = float(e["hp"]) - float(dmg)

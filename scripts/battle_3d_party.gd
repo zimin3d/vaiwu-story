@@ -96,8 +96,9 @@ func setup(p_stage_idx: int, p_is_boss: bool, p_party: Array[String]) -> void:
 
 
 func _ready() -> void:
-	_auto_battle = bool(GameState.settings.get("auto_battle", false))
-	_speed_mult = float(GameState.settings.get("battle_speed", 1.0))
+	var gs := get_node_or_null("/root/GameState")
+	_auto_battle = bool(gs.settings.get("auto_battle", false)) if gs != null else false
+	_speed_mult = float(gs.settings.get("battle_speed", 1.0)) if gs != null else 1.0
 	for slug in party_slugs:
 		var t := load("res://assets/portraits/portrait_%s.png" % slug) as Texture2D
 		if t != null:
@@ -268,9 +269,10 @@ func _build_vfx() -> void:
 
 
 func _spawn_heroes() -> void:
+	var gs := get_node_or_null("/root/GameState")
 	for i in min(party_slugs.size(), 3):
 		var slug: String = party_slugs[i]
-		var spec: Dictionary = GameState.HERO_DB[slug]
+		var spec: Dictionary = gs.HERO_DB[slug] if gs != null else {"name": slug.capitalize(), "ult": "УЛЬТА!", "color": Color(1.0, 0.6, 0.3), "spd": "Средн.", "foot_y": 185.0, "atb_rate": 0.25, "atk_dur": 0.6, "idle_fps": 7.5}
 		var base_pos: Vector3 = HERO_SLOTS_3D[i]
 		var idle_frames: Array[Texture2D] = []
 		var atk_frames: Array[Texture2D] = []
@@ -306,11 +308,11 @@ func _spawn_heroes() -> void:
 		spr.shaded = false; spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		root.add_child(spr)
 
-		var max_hp := float(GameState.get_hero_hp(slug))
+		var max_hp := float(gs.get_hero_hp(slug)) if gs != null else 220.0
 		_heroes.append({
 			"slug": slug, "name": String(spec["name"]), "ult": String(spec["ult"]),
 			"color": spec["color"] as Color, "spd": String(spec["spd"]),
-			"atk_power": float(GameState.get_hero_atk(slug)),
+			"atk_power": float(gs.get_hero_atk(slug)) if gs != null else 38.0,
 			"atb_rate": float(spec["atb_rate"]), "atk_dur": float(spec["atk_dur"]), "idle_fps": float(spec["idle_fps"]),
 			"idle": idle_frames, "attack": atk_frames, "root": root, "sprite": spr, "shadow": sh, "base_pos": base_pos,
 			"hp": max_hp, "max_hp": max_hp, "atb": 0.25 + i * 0.26, "super": 50.0 + i * 20.0,
@@ -593,7 +595,8 @@ func _trigger_action(hero_idx: int, kind: int) -> void:
 		_cutin_panel.visible = true
 	elif kind == 1:
 		_shake_timer = 0.20
-		var smult: float = GameState.get_hero_skill_mult(String(h["slug"]))
+		var gs := get_node_or_null("/root/GameState")
+		var smult: float = float(gs.get_hero_skill_mult(String(h["slug"]))) if gs != null else 1.0
 		var dmg := int(base_atk * 2.4 * smult)
 		for e in _enemies:
 			if not bool(e["dead"]):

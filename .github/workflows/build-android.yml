@@ -74,9 +74,19 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --import --quit
-          godot --headless --check-only --script "res://scripts/game_state.gd"
-          godot --headless --check-only --script "res://scripts/character_api_client.gd"
-          godot --headless --script "res://tests/run_tests.gd"
+          for f in scripts/game_state.gd scripts/character_api_client.gd scripts/app_updater.gd scripts/ui_theme.gd scripts/hero_skeleton_2d.gd scripts/battle_3d_party.gd scripts/battle_survival.gd scripts/battle_duel.gd scripts/battle_tactical.gd; do
+            echo "Checking $f..."
+            godot --headless --check-only --script "res://$f" 2>&1 | tee /tmp/check.log
+            if grep -qE "SCRIPT ERROR|Parse Error|Compile Error|Failed to load script" /tmp/check.log; then
+              echo "FATAL: GDScript check failed for $f"
+              exit 1
+            fi
+          done
+          godot --headless --script "res://tests/run_tests.gd" 2>&1 | tee /tmp/tests.log
+          if grep -qE "SCRIPT ERROR|Parse Error|Compile Error|Failed to load script|\[FAIL\]" /tmp/tests.log; then
+            echo "FATAL: Headless test suite reported script errors or failures!"
+            exit 1
+          fi
           godot --headless --verbose --export-debug "Android" build/vaiwu-story.apk
           ls -lh build/vaiwu-story.apk
 

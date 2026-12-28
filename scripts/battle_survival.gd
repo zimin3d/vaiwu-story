@@ -110,7 +110,7 @@ func _ready() -> void:
 	hb.add_theme_constant_override("separation", 18)
 	top.add_child(hb)
 
-	var ptex := gs.load_portrait_texture(hero_slug) if gs != null else (load("res://assets/portraits/portrait_%s.png" % hero_slug) as Texture2D)
+	var ptex: Texture2D = gs.load_portrait_texture(hero_slug) if gs != null else (load("res://assets/portraits/portrait_%s.png" % hero_slug) as Texture2D)
 	hb.add_child(UiThemeScript.make_framed_portrait(ptex, Vector2(74, 74), false))
 
 	_info_lbl = Label.new()
