@@ -2,7 +2,7 @@ extends Node3D
 
 signal battle_finished(victory: bool, rewards: Dictionary)
 
-const HeroSkeleton2DScript := preload("res://scripts/hero_skeleton_2d.gd")
+const UiThemeScript := preload("res://scripts/ui_theme.gd")
 
 const STAGES := [
 	{"name": "Древние руины",   "bg": "res://assets/backgrounds/party_bg_ruins_pano.png",         "floor": "res://assets/floors/floor_ruins.png",         "part_col": Color(0.55, 0.95, 1.00, 0.85), "enemies": ["slime", "golem", "bat"]},
@@ -77,6 +77,7 @@ var _auto_battle := false
 var _speed_mult := 1.0
 var _elapsed := 0.0
 var _shake_timer := 0.0
+var _hitstop_timer := 0.0
 var _ult_seq_timer := 0.0
 var _ult_seq_dur := 1.25
 var _ult_seq_hero_idx := -1
@@ -165,6 +166,7 @@ func _build_env_and_arena() -> void:
 	_cam.fov = 38.0
 	_cam.position = Vector3(0.0, 2.70, 9.60)
 	add_child(_cam)
+	_cam.make_current()
 	_cam.look_at(Vector3(0.0, 1.25, 0.0), Vector3.UP)
 
 	var st: Dictionary = STAGES[stage_idx]
@@ -272,11 +274,16 @@ func _spawn_heroes() -> void:
 		var base_pos: Vector3 = HERO_SLOTS_3D[i]
 		var idle_frames: Array[Texture2D] = []
 		var atk_frames: Array[Texture2D] = []
-		for f in 8:
-			var ti := load("res://assets/sprites/sprite_%s_battle_idle_%02d.png" % [slug, f]) as Texture2D
-			var ta := load("res://assets/sprites/sprite_%s_battle_attack_%02d.png" % [slug, f]) as Texture2D
-			if ti != null: idle_frames.append(ti)
-			if ta != null: atk_frames.append(ta)
+		# Auto-detect 8..24 frame sprite sequences (supports 16-frame MiniMax H3 HQ animations!)
+		for f in 24:
+			var ipath := "res://assets/sprites/sprite_%s_battle_idle_%02d.png" % [slug, f]
+			if ResourceLoader.exists(ipath):
+				var ti := load(ipath) as Texture2D
+				if ti != null: idle_frames.append(ti)
+			var apath := "res://assets/sprites/sprite_%s_battle_attack_%02d.png" % [slug, f]
+			if ResourceLoader.exists(apath):
+				var ta := load(apath) as Texture2D
+				if ta != null: atk_frames.append(ta)
 
 		var root := Node3D.new()
 		root.position = base_pos
@@ -291,21 +298,9 @@ func _spawn_heroes() -> void:
 		sh.shaded = false; sh.double_sided = true; sh.render_priority = 1
 		root.add_child(sh)
 
+		# Direct Sprite3D rendering (NO SubViewport -> fixes Adreno 710 grey screen permanently!)
 		var spr := Sprite3D.new()
-		var rig: Node2D = null
-		var rig_vp: SubViewport = null
-		if HeroSkeleton2DScript.has_rig(slug):
-			rig_vp = SubViewport.new()
-			rig_vp.size = Vector2i(448, 448)
-			rig_vp.transparent_bg = true
-			rig_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-			rig = HeroSkeleton2DScript.new()
-			rig.setup(slug)
-			rig_vp.add_child(rig)
-			root.add_child(rig_vp)
-			spr.texture = rig_vp.get_texture()
-			sh.texture = rig_vp.get_texture()
-		elif idle_frames.size() > 0:
+		if idle_frames.size() > 0:
 			spr.texture = idle_frames[0]
 		spr.pixel_size = 0.0068; spr.centered = true; spr.offset = Vector2(0, foot_y)
 		spr.shaded = false; spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
@@ -318,7 +313,6 @@ func _spawn_heroes() -> void:
 			"atk_power": float(GameState.get_hero_atk(slug)),
 			"atb_rate": float(spec["atb_rate"]), "atk_dur": float(spec["atk_dur"]), "idle_fps": float(spec["idle_fps"]),
 			"idle": idle_frames, "attack": atk_frames, "root": root, "sprite": spr, "shadow": sh, "base_pos": base_pos,
-			"rig": rig, "rig_vp": rig_vp,
 			"hp": max_hp, "max_hp": max_hp, "atb": 0.25 + i * 0.26, "super": 50.0 + i * 20.0,
 			"s1_cd": 0.0, "s2_cd": 0.0, "atk_timer": 0.0, "hit_flash": 0.0,
 		})
@@ -376,9 +370,8 @@ func _build_ui() -> void:
 
 	var top_bar := Panel.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_bar.offset_bottom = 86
-	var ts := StyleBoxFlat.new(); ts.bg_color = Color(0.06, 0.06, 0.12, 0.85)
-	top_bar.add_theme_stylebox_override("panel", ts)
+	top_bar.offset_bottom = 92
+	top_bar.add_theme_stylebox_override("panel", UiThemeScript.make_header_box())
 	_ui.add_child(top_bar)
 
 	_wave_label = Label.new()
@@ -417,9 +410,8 @@ func _build_ui() -> void:
 
 	var bot := Panel.new()
 	bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bot.offset_top = -176
-	var bs := StyleBoxFlat.new(); bs.bg_color = Color(0.05, 0.05, 0.11, 0.92)
-	bot.add_theme_stylebox_override("panel", bs)
+	bot.offset_top = -182
+	bot.add_theme_stylebox_override("panel", UiThemeScript.make_panel_box(Color(1, 1, 1, 0.96), 16, 12))
 	_ui.add_child(bot)
 
 	var row := HBoxContainer.new()
@@ -494,9 +486,8 @@ func _build_ui() -> void:
 func _make_btn(t: String, col: Color, w: float) -> Button:
 	var b := Button.new()
 	b.text = t; b.custom_minimum_size = Vector2(w, 56)
-	b.add_theme_font_size_override("font_size", 24)
-	var sb := StyleBoxFlat.new(); sb.bg_color = col; sb.set_corner_radius_all(12)
-	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_font_size_override("font_size", 22)
+	UiThemeScript.style_button(b, col, false)
 	return b
 
 
@@ -505,9 +496,8 @@ func _make_skill_btn(t: String, col: Color) -> Button:
 	b.text = t
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	b.add_theme_font_size_override("font_size", 24)
-	var sb := StyleBoxFlat.new(); sb.bg_color = col; sb.set_corner_radius_all(14)
-	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_font_size_override("font_size", 23)
+	UiThemeScript.style_button(b, col, false)
 	return b
 
 
@@ -578,8 +568,6 @@ func _trigger_action(hero_idx: int, kind: int) -> void:
 
 	h["atk_timer"] = float(h["atk_dur"])
 	h["atb"] = 0.0
-	if h.get("rig") != null:
-		h["rig"].play_anim("ult" if kind == 3 else "attack")
 	if kind == 1: h["s1_cd"] = 6.0
 	if kind == 2: h["s2_cd"] = 10.0
 	if kind == 3:
@@ -623,6 +611,8 @@ func _trigger_action(hero_idx: int, kind: int) -> void:
 func _apply_damage(e: Dictionary, dmg: int, col: Color, msg: String) -> void:
 	e["hp"] = float(e["hp"]) - float(dmg)
 	e["hit_flash"] = 0.20
+	if dmg >= 90:
+		_hitstop_timer = 0.045
 	_hit_particles.position = (e["base_pos"] as Vector3) + Vector3(0, 1.0 + float(e["fly"]), 0.2)
 	_hit_particles.color = col
 	_hit_particles.restart(); _hit_particles.emitting = true
@@ -640,14 +630,19 @@ func _spawn_float_text(world_pos: Vector3, msg: String, col: Color) -> void:
 	var lbl := Label.new()
 	lbl.text = msg
 	lbl.position = _cam.unproject_position(world_pos) - Vector2(60, 20)
-	lbl.add_theme_font_size_override("font_size", 40)
+	lbl.add_theme_font_size_override("font_size", 46 if msg.begins_with("ULT") else 40)
 	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.08, 0.96))
+	lbl.add_theme_constant_override("outline_size", 6)
 	_ui.add_child(lbl)
 	_float_texts.append({"label": lbl, "age": 0.0})
 
 
 func _process(delta: float) -> void:
 	if _done: return
+	if _hitstop_timer > 0.0:
+		_hitstop_timer -= delta
+		return
 	var dt := delta * _speed_mult
 	_elapsed += dt
 
@@ -700,24 +695,21 @@ func _process(delta: float) -> void:
 
 		if i == _ult_seq_hero_idx and _ult_seq_timer > 0.0:
 			var up: float = clampf(1.0 - (_ult_seq_timer / _ult_seq_dur), 0.0, 1.0)
+			var uatk: Array = h["attack"]
+			if uatk.size() > 0: spr.texture = uatk[clampi(int(up * uatk.size()), 0, uatk.size() - 1)]
 			root.position = (h["base_pos"] as Vector3) + Vector3(-sin(up * PI) * 2.6, sin(up * PI) * 0.6, 0.0)
 			spr.modulate = Color(1.35, 1.25, 1.05)
 		elif float(h["atk_timer"]) > 0.0:
 			h["atk_timer"] = maxf(0.0, float(h["atk_timer"]) - dt)
 			var p: float = 1.0 - (float(h["atk_timer"]) / float(h["atk_dur"]))
-			if h.get("rig") == null:
-				var atk: Array = h["attack"]
-				if atk.size() > 0: spr.texture = atk[clampi(int(p * atk.size()), 0, atk.size() - 1)]
+			var atk: Array = h["attack"]
+			if atk.size() > 0: spr.texture = atk[clampi(int(p * atk.size()), 0, atk.size() - 1)]
 			root.position = (h["base_pos"] as Vector3) + Vector3(-sin(p * PI) * 1.4, 0.0, 0.0)
 		else:
-			if h.get("rig") == null:
-				var idle: Array = h["idle"]
-				if idle.size() > 0: spr.texture = idle[(int(_elapsed * float(h["idle_fps"])) + i * 2) % idle.size()]
-			else:
-				h["rig"].play_anim("idle")
+			var idle: Array = h["idle"]
+			if idle.size() > 0: spr.texture = idle[(int(_elapsed * float(h["idle_fps"])) + i * 2) % idle.size()]
 			root.position = h["base_pos"] as Vector3
-		if h.get("rig") == null:
-			(h["shadow"] as Sprite3D).texture = spr.texture
+		(h["shadow"] as Sprite3D).texture = spr.texture
 
 		if _auto_battle and float(h["atb"]) >= 1.0 and float(h["atk_timer"]) <= 0.0:
 			_active_hero_idx = i
@@ -736,8 +728,6 @@ func _process(delta: float) -> void:
 			var edmg := randi_range(16, 26)
 			v["hp"] = maxf(15.0, float(v["hp"]) - float(edmg))
 			v["hit_flash"] = 0.18
-			if v.get("rig") != null and float(v["atk_timer"]) <= 0.0:
-				v["rig"].play_anim("hit")
 			_spawn_float_text((v["base_pos"] as Vector3) + Vector3(0, 2.3, 0), "-%d" % edmg, Color(1.0, 0.35, 0.35))
 		if float(e["hit_flash"]) > 0.0:
 			e["hit_flash"] = float(e["hit_flash"]) - delta

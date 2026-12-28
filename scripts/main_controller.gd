@@ -6,6 +6,7 @@ const BattleDuelScript := preload("res://scripts/battle_duel.gd")
 const BattleTacticalScript := preload("res://scripts/battle_tactical.gd")
 const CharacterApiScript := preload("res://scripts/character_api_client.gd")
 const AppUpdaterScript := preload("res://scripts/app_updater.gd")
+const UiThemeScript := preload("res://scripts/ui_theme.gd")
 
 var _ui: CanvasLayer
 var _screen_root: Control
@@ -60,6 +61,9 @@ func _clear_screen() -> void:
 	_current_screen_tag = ""
 	for c in _screen_root.get_children():
 		c.queue_free()
+	_screen_root.modulate.a = 0.0
+	var tw := _screen_root.create_tween()
+	tw.tween_property(_screen_root, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_SINE)
 
 
 func _make_bg(path: String, dim_alpha: float = 0.55) -> void:
@@ -81,20 +85,8 @@ func _mk_btn(text: String, col: Color, w: float = 360.0, h: float = 76.0, font_s
 	b.text = text
 	b.custom_minimum_size = Vector2(w, h)
 	b.add_theme_font_size_override("font_size", font_sz)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = col
-	sb.set_corner_radius_all(16)
-	sb.border_width_left = 2; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 2
-	sb.border_color = col.lightened(0.28)
-	b.add_theme_stylebox_override("normal", sb)
-	var hb := sb.duplicate() as StyleBoxFlat
-	hb.bg_color = col.lightened(0.14)
-	b.add_theme_stylebox_override("hover", hb)
-	b.add_theme_stylebox_override("pressed", hb)
-	var db := sb.duplicate() as StyleBoxFlat
-	db.bg_color = Color(0.16, 0.16, 0.22, 0.65)
-	db.border_color = Color(0.28, 0.28, 0.36, 0.5)
-	b.add_theme_stylebox_override("disabled", db)
+	var is_primary := col.g > 0.52 and col.r < 0.28
+	UiThemeScript.style_button(b, col, is_primary)
 	return b
 
 
@@ -786,9 +778,8 @@ func _show_world_map() -> void:
 	# Top resource bar
 	var top := Panel.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.offset_bottom = 92
-	var ts := StyleBoxFlat.new(); ts.bg_color = Color(0.06, 0.07, 0.14, 0.92)
-	top.add_theme_stylebox_override("panel", ts)
+	top.offset_bottom = 96
+	top.add_theme_stylebox_override("panel", UiThemeScript.make_header_box())
 	_screen_root.add_child(top)
 
 	var res_lbl := Label.new()
@@ -953,12 +944,8 @@ func _show_world_map() -> void:
 	var sel_unlocked := GameState.is_node_unlocked(_selected_map_node_id)
 	var dock := Panel.new()
 	dock.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	dock.offset_top = -142
-	var dsb := StyleBoxFlat.new()
-	dsb.bg_color = Color(0.06, 0.07, 0.14, 0.94)
-	dsb.border_width_top = 3
-	dsb.border_color = Color(1.0, 0.86, 0.34, 0.78)
-	dock.add_theme_stylebox_override("panel", dsb)
+	dock.offset_top = -152
+	dock.add_theme_stylebox_override("panel", UiThemeScript.make_panel_box(Color(1, 1, 1, 0.96), 20, 12))
 	_screen_root.add_child(dock)
 
 	var dhb := HBoxContainer.new()
@@ -1055,11 +1042,7 @@ func _show_town_screen(tab: int = 0) -> void:
 
 	# Top status panel with Level + XP + Resources
 	var top_p := PanelContainer.new()
-	var tsb := StyleBoxFlat.new()
-	tsb.bg_color = Color(0.05, 0.06, 0.12, 0.88)
-	tsb.set_corner_radius_all(14)
-	tsb.content_margin_left = 20; tsb.content_margin_right = 20; tsb.content_margin_top = 10; tsb.content_margin_bottom = 10
-	top_p.add_theme_stylebox_override("panel", tsb)
+	top_p.add_theme_stylebox_override("panel", UiThemeScript.make_header_box())
 	vb.add_child(top_p)
 
 	var prank := GameState.get_party_rank()
@@ -1360,43 +1343,18 @@ func _add_building_npc(parent: VBoxContainer, tab: int, town_name: String, town_
 	]
 	var npc: Dictionary = npcs[clampi(tab, 0, npcs.size() - 1)]
 	var card := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.08, 0.15, 0.90)
-	sb.border_color = npc["col"] as Color
-	sb.border_width_left = 4; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 2
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 14; sb.content_margin_right = 18; sb.content_margin_top = 8; sb.content_margin_bottom = 8
-	card.add_theme_stylebox_override("panel", sb)
+	card.add_theme_stylebox_override("panel", UiThemeScript.make_panel_box(Color(1, 1, 1, 0.94), 18, 10))
 	parent.add_child(card)
 
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 16)
 	card.add_child(hb)
 
-	var p_wrap := PanelContainer.new()
-	p_wrap.custom_minimum_size = Vector2(104, 104)
-	p_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	p_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	p_wrap.clip_contents = true
-	var pws := StyleBoxFlat.new()
-	pws.bg_color = Color(0.10, 0.13, 0.22, 0.95)
-	pws.border_color = npc["col"] as Color
-	pws.border_width_left = 2; pws.border_width_right = 2; pws.border_width_top = 2; pws.border_width_bottom = 2
-	pws.set_corner_radius_all(12)
-	p_wrap.add_theme_stylebox_override("panel", pws)
+	var p_wrap := UiThemeScript.make_framed_portrait(load(String(npc["portrait"])) as Texture2D, Vector2(108, 108), false)
 	hb.add_child(p_wrap)
+	var p_rect := p_wrap.get_node("PortraitImg") as TextureRect
 
-	var p_rect := TextureRect.new()
-	p_rect.texture = load(String(npc["portrait"])) as Texture2D
-	p_rect.custom_minimum_size = Vector2(96, 96)
-	p_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	p_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	p_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	p_rect.pivot_offset = Vector2(48, 90)
-	p_wrap.add_child(p_rect)
-
-	# Gentle looping breathing animation strictly inside clipped 104x104 portrait frame!
+	# Gentle looping breathing animation strictly inside ornate golden portrait frame!
 	var tw := p_rect.create_tween().set_loops()
 	tw.tween_property(p_rect, "scale", Vector2(1.03, 0.97), 0.75).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(p_rect, "scale", Vector2(0.98, 1.03), 0.75).set_trans(Tween.TRANS_SINE)
