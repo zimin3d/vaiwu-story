@@ -37,7 +37,7 @@
 
 ## Первая очередь генерации на ComfyUI (`Qwen Image 2.1`, ¾ вид сбоку ВПРАВО)
 
-Все монстры генерируются строго с `3/4 side view facing right, isolated on pure solid flat #FFFFFF white background, clean cel-shaded anime JRPG game sprite no shadow, no floor, no text`:
+Все монстры генерируются строго с `3/4 side view facing right, isolated on pure solid flat #FFFFFF white background, clean cel-shaded anime JRPG game sprite, no shadow, no floor, no text`:
 
 1. `monster_goblin_side.png` — *Cute mischievous green goblin raider holding a rusty dagger and small wooden shield, pointy ears, leather vest, 3/4 side view facing right*
 2. `monster_spider_side.png` — *Stylized purple-black fantasy forest spider monster with glowing emerald eyes and furry legs, ready to pounce right, 3/4 side view facing right*
