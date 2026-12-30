@@ -8,6 +8,7 @@ const Battle3DScript := preload("res://scripts/battle_3d_party.gd")
 const BattleSurvivalScript := preload("res://scripts/battle_survival.gd")
 const BattleDuelScript := preload("res://scripts/battle_duel.gd")
 const BattleTacticalScript := preload("res://scripts/battle_tactical.gd")
+const UiThemeScript := preload("res://scripts/ui_theme.gd")
 
 var _passed := 0
 var _failed := 0
@@ -31,6 +32,7 @@ func _init() -> void:
 	_test_api_security_validation()
 	_test_app_updater()
 	_test_hero_skeleton_2d()
+	_test_ui_theme_helpers()
 	_test_all_4_battle_modes_start()
 	_test_required_assets_exist()
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
@@ -226,6 +228,21 @@ func _test_hero_skeleton_2d() -> void:
 	gs.free()
 
 
+func _test_ui_theme_helpers() -> void:
+	var elem_fire: Dictionary = UiThemeScript.get_element_info("Огонь • Маг AoE")
+	_assert(String(elem_fire["name"]) == "ОГОНЬ", "UiTheme parses fire element from hero role")
+	var elem_ice: Dictionary = UiThemeScript.get_element_info("Лёд • Снайпер")
+	_assert(String(elem_ice["name"]) == "ЛЁД", "UiTheme parses ice element from hero role")
+	var badge: PanelContainer = UiThemeScript.make_pill_badge("РАНГ S", Color(1.0, 0.8, 0.2))
+	_assert(badge != null and badge.get_child_count() == 1, "UiTheme creates styled pill badge")
+	badge.free()
+	var bar: Dictionary = UiThemeScript.make_trailing_bar(Color(0.2, 0.8, 0.4), 16.0)
+	UiThemeScript.update_trailing_bar(bar, 100.0, 100.0, 0.016)
+	UiThemeScript.update_trailing_bar(bar, 40.0, 100.0, 0.016)
+	_assert((bar["main"] as ProgressBar).value == 40.0 and (bar["trail"] as ProgressBar).value > 40.0, "UiTheme trailing HP bar lags smoothly behind damage")
+	(bar["wrap"] as Control).free()
+
+
 func _test_all_4_battle_modes_start() -> void:
 	var created_gs := false
 	var gs: Node = root.get_node_or_null("GameState")
@@ -248,7 +265,11 @@ func _test_all_4_battle_modes_start() -> void:
 	b3d._process(0.016)
 	_assert(b3d._cam != null and b3d._cam.current, "Battle3D creates active current Camera3D")
 	_assert(b3d._heroes.size() == 2 and b3d._enemies.size() == 3, "Battle3D spawns 2 heroes and 3 enemies")
-	_assert(b3d._heroes[1]["attack"].size() >= 16, "Battle3D loads Tara's 16-frame HQ attack animation")
+	_assert(b3d._heroes[0]["idle"].size() >= 16 and b3d._heroes[0]["attack"].size() >= 16, "Battle3D loads Rin's 16-frame HQ Idle+Attack")
+	_assert(b3d._heroes[1]["idle"].size() >= 16 and b3d._heroes[1]["attack"].size() >= 16, "Battle3D loads Tara's 16-frame HQ Idle+Attack")
+	_assert(b3d._slash_tex != null, "Battle3D generates crescent slash VFX texture")
+	b3d._trigger_action(0, 0)
+	_assert(b3d._slash_vfx.size() >= 1, "Battle3D attack spawns slash VFX arc")
 	root.remove_child(b3d)
 	b3d.free()
 

@@ -294,20 +294,26 @@ func _show_saves_screen(save_mode: bool, from_title: bool) -> void:
 # ============================================================================
 func _show_characters_screen(from_title: bool) -> void:
 	_clear_screen()
-	_make_bg("res://assets/backgrounds/party_bg_forest_pano.png", 0.80)
+	_make_bg("res://assets/backgrounds/party_bg_forest_pano.png", 0.78)
 
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vb.offset_left = 60; vb.offset_top = 34; vb.offset_right = -60; vb.offset_bottom = -34
-	vb.add_theme_constant_override("separation", 18)
+	vb.offset_left = 48; vb.offset_top = 24; vb.offset_right = -48; vb.offset_bottom = -24
+	vb.add_theme_constant_override("separation", 14)
 	_screen_root.add_child(vb)
 
+	var top_p := PanelContainer.new()
+	top_p.add_theme_stylebox_override("panel", UiThemeScript.make_header_box())
+	vb.add_child(top_p)
+
 	var hdr := Label.new()
-	hdr.text = "ПЕРСОНАЖИ (%d/%d открыто)  •  Нажми на открытую героиню, чтобы добавить/убрать из пати" % [GameState.unlocked_heroes.size(), GameState.HERO_ORDER.size()]
+	hdr.text = "КОЛЛЕКЦИЯ ГЕРОИНЬ (%d/%d открыто)  •  Отряд: %d/3  •  Тап по карточке: в отряд / убрать" % [
+		GameState.unlocked_heroes.size(), GameState.HERO_ORDER.size(), GameState.party.size()
+	]
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 32)
-	hdr.add_theme_color_override("font_color", Color(1.0, 0.92, 0.52))
-	vb.add_child(hdr)
+	hdr.add_theme_font_size_override("font_size", 25)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.94, 0.62))
+	top_p.add_child(hdr)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -315,111 +321,290 @@ func _show_characters_screen(from_title: bool) -> void:
 	vb.add_child(scroll)
 
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 16)
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
 	scroll.add_child(grid)
 
+	var anim_cards: Array = []
 	for slug in GameState.hero_order:
-		var spec: Dictionary = GameState.hero_db[slug]
-		var unlocked := GameState.unlocked_heroes.find(slug) >= 0
-		var in_party := GameState.party.find(slug) >= 0
-		var card := Button.new()
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size = Vector2(0, 210)
-		var sb := StyleBoxFlat.new()
-		sb.set_corner_radius_all(16)
-		sb.border_width_left = 3; sb.border_width_right = 3; sb.border_width_top = 3; sb.border_width_bottom = 3
-		sb.bg_color = Color(0.13, 0.15, 0.26, 0.96) if unlocked else Color(0.07, 0.07, 0.11, 0.88)
-		sb.border_color = (spec["color"] as Color) if in_party else (Color(0.45, 0.50, 0.68) if unlocked else Color(0.22, 0.22, 0.28))
-		card.add_theme_stylebox_override("normal", sb)
 		var s_cap: String = String(slug)
-		card.pressed.connect(func():
-			if not unlocked: return
-			var pos := GameState.party.find(s_cap)
-			if pos >= 0 and GameState.party.size() > 1:
-				GameState.party.remove_at(pos)
-			elif pos < 0 and GameState.party.size() < 3:
-				GameState.party.append(s_cap)
-			_show_characters_screen(from_title)
-		)
+		var spec: Dictionary = GameState.hero_db[s_cap]
+		var unlocked := GameState.unlocked_heroes.find(s_cap) >= 0
+		var in_party := GameState.party.find(s_cap) >= 0
+		var hrank := GameState.get_hero_rank(s_cap)
+		var rcol := GameState.get_rank_color(hrank)
+		var elem := UiThemeScript.get_element_info(String(spec["role"]))
+		var ecol: Color = elem["color"] as Color
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(0, 198)
+		var border_col := rcol if in_party else (ecol if unlocked else Color(0.24, 0.25, 0.32))
+		card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(border_col, in_party, 0.94 if unlocked else 0.78))
 		grid.add_child(card)
+		anim_cards.append(card)
 
 		var chb := HBoxContainer.new()
-		chb.set_anchors_preset(Control.PRESET_FULL_RECT)
-		chb.offset_left = 14; chb.offset_top = 12; chb.offset_right = -14; chb.offset_bottom = -12
-		chb.add_theme_constant_override("separation", 14)
-		chb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chb.add_theme_constant_override("separation", 12)
 		card.add_child(chb)
 
-		var port := TextureRect.new()
-		port.custom_minimum_size = Vector2(150, 150)
-		port.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		port.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		port.texture = GameState.load_portrait_texture(slug)
-		if not unlocked:
-			port.modulate = Color(0.12, 0.12, 0.16, 0.85)
+		var port := UiThemeScript.make_framed_portrait(GameState.load_portrait_texture(s_cap), Vector2(132, 132), not unlocked, rcol if unlocked else Color(0.45, 0.45, 0.52))
 		chb.add_child(port)
 
 		var cvb := VBoxContainer.new()
 		cvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cvb.alignment = BoxContainer.ALIGNMENT_CENTER
-		cvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cvb.add_theme_constant_override("separation", 5)
 		chb.add_child(cvb)
 
-		var nl := Label.new()
+		var badge_row := HBoxContainer.new()
+		badge_row.add_theme_constant_override("separation", 6)
+		cvb.add_child(badge_row)
 		if unlocked:
-			var hrank := GameState.get_hero_rank(slug)
-			nl.text = "[%s] %s" % [hrank, String(spec["name"])]
-			nl.add_theme_color_override("font_color", GameState.get_rank_color(hrank))
+			badge_row.add_child(UiThemeScript.make_pill_badge("РАНГ %s" % hrank, rcol, 13))
+			badge_row.add_child(UiThemeScript.make_pill_badge(String(elem["name"]), ecol, 13))
+			if in_party:
+				badge_row.add_child(UiThemeScript.make_pill_badge("✓ В ОТРЯДЕ", Color(1.0, 0.84, 0.24), 13))
 		else:
-			nl.text = "???"
+			badge_row.add_child(UiThemeScript.make_pill_badge("ЗАКРЫТО", Color(0.42, 0.44, 0.54), 13))
+
+		var nl := Label.new()
+		nl.text = String(spec["name"]) if unlocked else "???"
 		nl.add_theme_font_size_override("font_size", 26)
-		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.86) if unlocked else Color(0.58, 0.60, 0.68))
 		cvb.add_child(nl)
 
 		var il := Label.new()
 		if unlocked:
-			il.text = "%s\nОружие +%d • Скилл %d\nАТК %d • HP %d" % [
-				String(spec["role"]), int(GameState.weapon_levels.get(slug, 1)),
-				int(GameState.skill_levels.get(slug, 1)),
-				GameState.get_hero_atk(slug), GameState.get_hero_hp(slug)
+			il.text = "Оружие +%d • Скилл %d\nАТК %d • HP %d" % [
+				int(GameState.weapon_levels.get(s_cap, 1)),
+				int(GameState.skill_levels.get(s_cap, 1)),
+				GameState.get_hero_atk(s_cap), GameState.get_hero_hp(s_cap)
 			]
 		else:
-			il.text = "Закрыто:\n%s" % String(spec["unlock_hint"])
-		il.add_theme_font_size_override("font_size", 19)
-		il.add_theme_color_override("font_color", Color(0.78, 0.84, 0.96))
-		il.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			il.text = "%s" % String(spec["unlock_hint"])
+		il.autowrap_mode = TextServer.AUTOWRAP_WORD
+		il.add_theme_font_size_override("font_size", 17)
+		il.add_theme_color_override("font_color", Color(0.78, 0.85, 0.96))
 		cvb.add_child(il)
 
-		if in_party:
-			var bl := Label.new()
-			bl.text = "✓ В ОТРЯДЕ"
-			bl.add_theme_font_size_override("font_size", 20)
-			bl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.32))
-			bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			cvb.add_child(bl)
+		if unlocked:
+			var act_row := HBoxContainer.new()
+			act_row.add_theme_constant_override("separation", 8)
+			cvb.add_child(act_row)
+
+			var b_tog := Button.new()
+			b_tog.text = "Убрать" if in_party else "В отряд"
+			b_tog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b_tog.custom_minimum_size = Vector2(0, 42)
+			b_tog.add_theme_font_size_override("font_size", 17)
+			UiThemeScript.style_dock_tab(b_tog, in_party, Color(0.24, 0.72, 0.44) if not in_party else Color(0.76, 0.32, 0.34))
+			b_tog.pressed.connect(func():
+				var pos := GameState.party.find(s_cap)
+				if pos >= 0 and GameState.party.size() > 1:
+					GameState.party.remove_at(pos)
+				elif pos < 0 and GameState.party.size() < 3:
+					GameState.party.append(s_cap)
+				_show_characters_screen(from_title)
+			)
+			act_row.add_child(b_tog)
+
+			var b_view := Button.new()
+			b_view.text = "Профиль →"
+			b_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b_view.custom_minimum_size = Vector2(0, 42)
+			b_view.add_theme_font_size_override("font_size", 17)
+			UiThemeScript.style_dock_tab(b_view, false, ecol)
+			b_view.pressed.connect(func(): _show_hero_detail(s_cap, from_title))
+			act_row.add_child(b_view)
+
+	UiThemeScript.animate_stagger(anim_cards, 0.025)
 
 	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 18)
+	foot.add_theme_constant_override("separation", 14)
 	vb.add_child(foot)
 
-	var back := _mk_btn("Назад", Color(0.42, 0.26, 0.30), 260, 70, 26)
+	var back := _mk_btn("Назад", Color(0.42, 0.26, 0.30), 240, 66, 24)
 	back.pressed.connect(func():
 		if from_title: _show_title_screen()
-		else: _show_world_map()
+		else: _show_town_screen(0)
 	)
 	foot.add_child(back)
 
-	var b_api := _mk_btn("☁️ Скачать персонажей (API)", Color(0.20, 0.50, 0.78), 440, 70, 26)
+	var b_api := _mk_btn("Скачать персонажей (API)", Color(0.20, 0.50, 0.78), 380, 66, 23)
 	b_api.pressed.connect(func(): _show_api_download_screen(from_title))
 	foot.add_child(b_api)
 
-	var b_skel := _mk_btn("🦴 Skeleton2D (Все %d)" % GameState.HERO_ORDER.size(), Color(0.56, 0.30, 0.68), 360, 70, 26)
+	var b_skel := _mk_btn("Лаборатория Skeleton2D", Color(0.56, 0.30, 0.68), 340, 66, 23)
 	b_skel.pressed.connect(func(): _show_skeleton_preview("rin", from_title))
 	foot.add_child(b_skel)
+
+
+func _show_hero_detail(slug: String, from_title: bool) -> void:
+	_clear_screen()
+	var spec: Dictionary = GameState.hero_db[slug]
+	var elem := UiThemeScript.get_element_info(String(spec["role"]))
+	var ecol: Color = elem["color"] as Color
+	var hrank := GameState.get_hero_rank(slug)
+	var rcol := GameState.get_rank_color(hrank)
+	var in_party := GameState.party.find(slug) >= 0
+
+	_make_bg("res://assets/backgrounds/party_bg_ruins_pano.png", 0.68)
+
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 48; vb.offset_top = 24; vb.offset_right = -48; vb.offset_bottom = -24
+	vb.add_theme_constant_override("separation", 14)
+	_screen_root.add_child(vb)
+
+	var split := HBoxContainer.new()
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_theme_constant_override("separation", 24)
+	vb.add_child(split)
+
+	# Left: Interactive Live HQ Sprite Showcase (Tap to play Attack animation!)
+	var stage_card := PanelContainer.new()
+	stage_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage_card.size_flags_stretch_ratio = 0.95
+	stage_card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(ecol, true, 0.78))
+	split.add_child(stage_card)
+
+	var stage_vb := VBoxContainer.new()
+	stage_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	stage_vb.add_theme_constant_override("separation", 10)
+	stage_card.add_child(stage_vb)
+
+	var idle_frames: Array[Texture2D] = []
+	var atk_frames: Array[Texture2D] = []
+	for f in 24:
+		var ip := "res://assets/sprites/sprite_%s_battle_idle_%02d.png" % [slug, f]
+		if ResourceLoader.exists(ip):
+			var ti := load(ip) as Texture2D
+			if ti != null: idle_frames.append(ti)
+		var ap := "res://assets/sprites/sprite_%s_battle_attack_%02d.png" % [slug, f]
+		if ResourceLoader.exists(ap):
+			var ta := load(ap) as Texture2D
+			if ta != null: atk_frames.append(ta)
+
+	var spr := TextureRect.new()
+	spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	spr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spr.texture = idle_frames[0] if not idle_frames.is_empty() else GameState.load_portrait_texture(slug)
+	stage_vb.add_child(spr)
+
+	var anim_state := {"playing_atk": false, "idx": 0}
+	var anim_timer := Timer.new()
+	anim_timer.wait_time = 0.085
+	anim_timer.autostart = true
+	anim_timer.timeout.connect(func():
+		if not is_instance_valid(spr): return
+		if bool(anim_state["playing_atk"]) and not atk_frames.is_empty():
+			var k: int = int(anim_state["idx"])
+			if k >= atk_frames.size():
+				anim_state["playing_atk"] = false
+				anim_state["idx"] = 0
+			else:
+				spr.texture = atk_frames[k]
+				anim_state["idx"] = k + 1
+		elif not idle_frames.is_empty():
+			var k: int = int(anim_state["idx"]) % idle_frames.size()
+			spr.texture = idle_frames[k]
+			anim_state["idx"] = k + 1
+	)
+	stage_card.add_child(anim_timer)
+
+	var b_demo := _mk_btn("Показать атаку (%d кадров)" % atk_frames.size(), ecol, 340, 58, 21)
+	b_demo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b_demo.pressed.connect(func():
+		anim_state["playing_atk"] = true
+		anim_state["idx"] = 0
+	)
+	stage_vb.add_child(b_demo)
+
+	# Right: Detailed Collector Stats & Skills Panel
+	var info_card := PanelContainer.new()
+	info_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info_card.size_flags_stretch_ratio = 1.15
+	info_card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(rcol, true, 0.92))
+	split.add_child(info_card)
+
+	var ivb := VBoxContainer.new()
+	ivb.add_theme_constant_override("separation", 14)
+	info_card.add_child(ivb)
+
+	var br := HBoxContainer.new(); br.add_theme_constant_override("separation", 10); ivb.add_child(br)
+	br.add_child(UiThemeScript.make_pill_badge("РАНГ %s" % hrank, rcol, 18))
+	br.add_child(UiThemeScript.make_pill_badge(String(elem["name"]), ecol, 18))
+	br.add_child(UiThemeScript.make_pill_badge("ДОВЕРИЕ УР.%d" % int(GameState.hero_bond.get(slug, 1)), Color(1.0, 0.56, 0.78), 18))
+
+	var title_l := Label.new()
+	title_l.text = String(spec["name"]).to_upper()
+	title_l.add_theme_font_size_override("font_size", 42)
+	title_l.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84))
+	ivb.add_child(title_l)
+
+	var role_l := Label.new()
+	role_l.text = "%s  •  Оружие: %s (+%d)  •  Навыки: Ур.%d" % [
+		String(spec["role"]), String(spec["weapon"]),
+		int(GameState.weapon_levels.get(slug, 1)), int(GameState.skill_levels.get(slug, 1))
+	]
+	role_l.add_theme_font_size_override("font_size", 22)
+	role_l.add_theme_color_override("font_color", Color(0.84, 0.90, 0.98))
+	ivb.add_child(role_l)
+
+	var stat_defs := [
+		{"name": "АТАКА", "val": float(GameState.get_hero_atk(slug)), "max": 120.0, "col": Color(1.0, 0.44, 0.30)},
+		{"name": "ЗДОРОВЬЕ (HP)", "val": float(GameState.get_hero_hp(slug)), "max": 420.0, "col": Color(0.28, 0.88, 0.50)},
+		{"name": "СКОРОСТЬ ATB", "val": float(spec["atb_rate"]) * 200.0, "max": 100.0, "col": Color(0.36, 0.80, 1.0)},
+	]
+	for sd in stat_defs:
+		var srow := VBoxContainer.new(); srow.add_theme_constant_override("separation", 4); ivb.add_child(srow)
+		var sl := Label.new()
+		sl.text = "%s: %d" % [String(sd["name"]), int(sd["val"])]
+		sl.add_theme_font_size_override("font_size", 20)
+		srow.add_child(sl)
+		var bar := UiThemeScript.make_trailing_bar(sd["col"] as Color, 16.0)
+		(bar["main"] as ProgressBar).max_value = float(sd["max"])
+		(bar["trail"] as ProgressBar).max_value = float(sd["max"])
+		(bar["main"] as ProgressBar).value = float(sd["val"])
+		(bar["trail"] as ProgressBar).value = float(sd["val"])
+		srow.add_child(bar["wrap"] as Control)
+
+	var ult_box := PanelContainer.new()
+	ult_box.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(Color(1.0, 0.78, 0.24), false, 0.90))
+	ivb.add_child(ult_box)
+	var uvb := VBoxContainer.new(); uvb.add_theme_constant_override("separation", 4); ult_box.add_child(uvb)
+	uvb.add_child(UiThemeScript.make_pill_badge("УЛЬТИМЕЙТ", Color(1.0, 0.78, 0.24), 15))
+	var ul := Label.new()
+	ul.text = String(spec["ult"])
+	ul.add_theme_font_size_override("font_size", 26)
+	ul.add_theme_color_override("font_color", Color(1.0, 0.92, 0.50))
+	uvb.add_child(ul)
+
+	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; ivb.add_child(sp)
+
+	var act_hb := HBoxContainer.new(); act_hb.add_theme_constant_override("separation", 14); ivb.add_child(act_hb)
+	var b_back := _mk_btn("← К списку", Color(0.42, 0.26, 0.30), 220, 68, 22)
+	b_back.pressed.connect(func(): _show_characters_screen(from_title))
+	act_hb.add_child(b_back)
+
+	var b_party := _mk_btn("Убрать из отряда" if in_party else "Добавить в отряд!", Color(0.76, 0.32, 0.34) if in_party else Color(0.18, 0.62, 0.36), 0, 68, 23)
+	b_party.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_party.pressed.connect(func():
+		var pos := GameState.party.find(slug)
+		if pos >= 0 and GameState.party.size() > 1:
+			GameState.party.remove_at(pos)
+		elif pos < 0 and GameState.party.size() < 3:
+			GameState.party.append(slug)
+		_show_hero_detail(slug, from_title)
+	)
+	act_hb.add_child(b_party)
 
 
 func _show_skeleton_preview(slug: String, from_title: bool) -> void:
@@ -1014,6 +1199,22 @@ func _open_current_city() -> void:
 	_show_town_screen(0)
 
 
+func _can_upgrade_any_weapon(max_wlv: int) -> bool:
+	for slug in GameState.unlocked_heroes:
+		var wlv: int = int(GameState.weapon_levels.get(slug, 1))
+		if wlv < max_wlv and GameState.gold >= 50 * wlv and GameState.ore >= wlv:
+			return true
+	return false
+
+
+func _can_upgrade_any_skill(max_slv: int) -> bool:
+	for slug in GameState.unlocked_heroes:
+		var slv: int = int(GameState.skill_levels.get(slug, 1))
+		if slv < max_slv and GameState.gold >= 60 * slv:
+			return true
+	return false
+
+
 func _show_town_screen(tab: int = 0) -> void:
 	_clear_screen()
 	if _active_town_node.is_empty():
@@ -1032,80 +1233,105 @@ func _show_town_screen(tab: int = 0) -> void:
 		town_bg = String(tod_bgs[_town_tod_idx % tod_bgs.size()])
 	var max_wlv := GameState.get_town_max_weapon_lv(town_tier)
 	var max_slv := GameState.get_town_max_skill_lv(town_tier)
-	_make_bg(town_bg, 0.34)
+	_make_bg(town_bg, 0.24)
 
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vb.offset_left = 48; vb.offset_top = 24; vb.offset_right = -48; vb.offset_bottom = -24
-	vb.add_theme_constant_override("separation", 14)
+	vb.offset_left = 36; vb.offset_top = 18; vb.offset_right = -36; vb.offset_bottom = -18
+	vb.add_theme_constant_override("separation", 12)
 	_screen_root.add_child(vb)
 
-	# Top status panel with Level + XP + Resources
+	# 1. Compact Top Resource Bar
 	var top_p := PanelContainer.new()
 	top_p.add_theme_stylebox_override("panel", UiThemeScript.make_header_box())
 	vb.add_child(top_p)
 
+	var top_hb := HBoxContainer.new()
+	top_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_hb.add_theme_constant_override("separation", 16)
+	top_p.add_child(top_hb)
+
 	var prank := GameState.get_party_rank()
-	var hdr := Label.new()
-	hdr.text = "%s  |  Ранг %s (Ур.%d • %d/%d XP)  |  Золото: %d  •  Руда: %d  •  Кристаллы: %d  •  Зелья: %d" % [
-		town_name.to_upper(), prank, GameState.party_level, GameState.party_xp, GameState.xp_for_next_level(),
-		GameState.gold, GameState.ore, GameState.crystal, GameState.potions
-	]
-	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 26)
-	hdr.add_theme_color_override("font_color", GameState.get_rank_color(prank))
-	top_p.add_child(hdr)
+	var town_lbl := Label.new()
+	town_lbl.text = town_name.to_upper()
+	town_lbl.add_theme_font_size_override("font_size", 26)
+	town_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84))
+	town_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.10, 0.95))
+	town_lbl.add_theme_constant_override("outline_size", 3)
+	top_hb.add_child(town_lbl)
 
-	var tabs := HBoxContainer.new()
-	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	tabs.add_theme_constant_override("separation", 8)
-	vb.add_child(tabs)
+	top_hb.add_child(UiThemeScript.make_pill_badge("РАНГ %s • Ур.%d" % [prank, GameState.party_level], GameState.get_rank_color(prank), 18))
 
-	var tab_defs := [
-		{"i": 0, "t": "Гильдия",      "c": Color(0.74, 0.48, 0.14)},
-		{"i": 1, "t": "Гостиница",    "c": Color(0.24, 0.46, 0.74)},
-		{"i": 2, "t": "Таверна",      "c": Color(0.54, 0.28, 0.66)},
-		{"i": 3, "t": "Кузница",      "c": Color(0.76, 0.36, 0.18)},
-		{"i": 4, "t": "Лавка зелий",  "c": Color(0.18, 0.54, 0.42)},
-		{"i": 5, "t": "Тренировка",   "c": Color(0.68, 0.24, 0.32)},
-	]
-	for td in tab_defs:
-		var ti: int = int(td["i"])
-		var b_tab := _mk_btn(String(td["t"]), td["c"] as Color if tab == ti else Color(0.15, 0.18, 0.28), 0, 58, 20)
-		b_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b_tab.pressed.connect(func(): _show_town_screen(ti))
-		tabs.add_child(b_tab)
+	var xp_box := VBoxContainer.new()
+	xp_box.custom_minimum_size = Vector2(180, 0)
+	xp_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	xp_box.add_theme_constant_override("separation", 2)
+	top_hb.add_child(xp_box)
 
-	var b_chars := _mk_btn("Отряд", Color(0.42, 0.26, 0.58), 140, 58, 20)
-	b_chars.pressed.connect(func(): _show_characters_screen(false))
-	tabs.add_child(b_chars)
+	var xp_lbl := Label.new()
+	xp_lbl.text = "XP %d/%d" % [GameState.party_xp, GameState.xp_for_next_level()]
+	xp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	xp_lbl.add_theme_font_size_override("font_size", 14)
+	xp_lbl.add_theme_color_override("font_color", Color(0.76, 0.90, 1.0))
+	xp_box.add_child(xp_lbl)
 
-	var b_map := _mk_btn("Карта", Color(0.28, 0.36, 0.56), 140, 58, 20)
-	b_map.pressed.connect(_show_world_map)
-	tabs.add_child(b_map)
+	var xp_bar := ProgressBar.new()
+	xp_bar.show_percentage = false
+	xp_bar.custom_minimum_size = Vector2(180, 10)
+	xp_bar.max_value = float(GameState.xp_for_next_level())
+	xp_bar.value = float(GameState.party_xp)
+	var xbg := StyleBoxFlat.new(); xbg.bg_color = Color(0.06, 0.08, 0.16, 0.95); xbg.set_corner_radius_all(4)
+	var xfl := StyleBoxFlat.new(); xfl.bg_color = Color(0.32, 0.80, 1.0); xfl.set_corner_radius_all(4)
+	xp_bar.add_theme_stylebox_override("background", xbg)
+	xp_bar.add_theme_stylebox_override("fill", xfl)
+	xp_box.add_child(xp_bar)
 
-	# Animated Building NPC Banner (unique NPC + speech bubble + gentle breathing animation!)
-	_add_building_npc(vb, tab, town_name, town_tier)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_hb.add_child(spacer)
+
+	top_hb.add_child(UiThemeScript.make_pill_badge("Золото: %d" % GameState.gold, Color(0.96, 0.76, 0.24), 18))
+	top_hb.add_child(UiThemeScript.make_pill_badge("Руда: %d" % GameState.ore, Color(0.68, 0.74, 0.84), 18))
+	top_hb.add_child(UiThemeScript.make_pill_badge("Крист.: %d" % GameState.crystal, Color(0.42, 0.82, 1.00), 18))
+	top_hb.add_child(UiThemeScript.make_pill_badge("Зелья: %d" % GameState.potions, Color(0.32, 0.88, 0.56), 18))
+
+	# 2. Split Stage: Left Live NPC Showcase + Right Collector Action Cards
+	var split := HBoxContainer.new()
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_theme_constant_override("separation", 20)
+	vb.add_child(split)
+
+	_add_building_npc(split, tab, town_name, town_tier)
+
+	var right_panel := PanelContainer.new()
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_stretch_ratio = 1.65
+	right_panel.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(Color(0.84, 0.68, 0.30), false, 0.72))
+	split.add_child(right_panel)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vb.add_child(scroll)
+	right_panel.add_child(scroll)
 
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 10)
 	scroll.add_child(content)
 
+	var anim_cards: Array = []
+
 	if tab == 0:
-		# ГИЛЬДИЯ НАЁМНИКОВ — квесты для прокачки уровня + выезд в следующий город!
 		var quests := GameState.get_quests_for_city(town_id)
 		if quests.is_empty():
 			var end_lbl := Label.new()
-			end_lbl.text = "🎉 Столица Соларис достигнута! Глава 1 завершена — в Главе 2 откроются новые гильдии и Дом героинь!"
+			end_lbl.text = "Столица Соларис достигнута! Глава 1 завершена — в Главе 2 откроются новые гильдии и Дом героинь!"
 			end_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			end_lbl.add_theme_font_size_override("font_size", 30)
+			end_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			end_lbl.add_theme_font_size_override("font_size", 28)
 			content.add_child(end_lbl)
 		else:
 			for q in quests:
@@ -1115,26 +1341,58 @@ func _show_town_screen(tab: int = 0) -> void:
 				var done := GameState.completed_quests.find(qid) >= 0
 				var can_take := GameState.can_take_quest(qd)
 				var qt: String = String(qd["type"])
-				var type_tag := "Выживание" if qt == "survival" else ("Сюжет" if qt == "story" else ("Дуэль" if qt == "duel" else ("Тактика 6×4" if qt == "tactical" else "3D-Бой")))
+				var type_tag := "ВЫЖИВАНИЕ" if qt == "survival" else ("СЮЖЕТ" if qt == "story" else ("ДУЭЛЬ 1v1" if qt == "duel" else ("ТАКТИКА 6×4" if qt == "tactical" else ("БОСС 3D" if qt == "boss3d" else "3D-БОЙ"))))
+				var mode_col := Color(0.28, 0.78, 0.46) if qt == "survival" else (Color(0.86, 0.56, 0.22) if qt == "duel" else (Color(0.40, 0.76, 1.0) if qt == "tactical" else (Color(0.95, 0.34, 0.34) if qt == "boss3d" else Color(0.74, 0.52, 0.96))))
+				var rcol := GameState.get_rank_color(qrank)
 				var unlock_arr: Array = qd["unlock"]
-				var hero_hint := ""
-				if not done and not unlock_arr.is_empty():
-					hero_hint = "  ★ +Героиня!"
 				var rank_locked := GameState.get_rank_index(GameState.get_party_rank()) < GameState.get_rank_index(qrank)
-				var lock_hint := "  [Нужен Ранг %s]" % qrank if rank_locked else ("  ✓ Выполнено" if (done and not bool(qd["repeatable"])) else "")
-				var b := _mk_btn(
-					"[Ранг %s] %s (%s)  |  +%d XP, +%d зол.%s%s" % [
-						qrank, String(qd["title"]), type_tag, int(qd["xp"]), int(qd["gold"]), hero_hint, lock_hint
-					],
-					Color(0.20, 0.34, 0.56) if can_take else Color(0.16, 0.16, 0.22), 0, 72, 22
-				)
-				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				b.disabled = not can_take
-				var q_cap: Dictionary = qd
-				b.pressed.connect(func(): _accept_guild_quest(q_cap))
-				content.add_child(b)
 
-		# Кнопка выезда в следующий более крупный город (с приключениями в пути!)
+				var card := PanelContainer.new()
+				card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(rcol if can_take else Color(0.32, 0.34, 0.42), can_take and not done, 0.92))
+				content.add_child(card)
+				anim_cards.append(card)
+
+				var chb := HBoxContainer.new()
+				chb.add_theme_constant_override("separation", 14)
+				card.add_child(chb)
+
+				var info_vb := VBoxContainer.new()
+				info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				info_vb.add_theme_constant_override("separation", 6)
+				chb.add_child(info_vb)
+
+				var tags_hb := HBoxContainer.new()
+				tags_hb.add_theme_constant_override("separation", 8)
+				info_vb.add_child(tags_hb)
+				tags_hb.add_child(UiThemeScript.make_pill_badge("РАНГ %s" % qrank, rcol, 15))
+				tags_hb.add_child(UiThemeScript.make_pill_badge(type_tag, mode_col, 15))
+				if not done and not unlock_arr.is_empty():
+					tags_hb.add_child(UiThemeScript.make_pill_badge("★ +ГЕРОИНЯ", Color(1.0, 0.78, 0.22), 15))
+				if done and not bool(qd["repeatable"]):
+					tags_hb.add_child(UiThemeScript.make_pill_badge("✓ ВЫПОЛНЕНО", Color(0.38, 0.84, 0.52), 15))
+
+				var title_lbl := Label.new()
+				title_lbl.text = String(qd["title"])
+				title_lbl.add_theme_font_size_override("font_size", 24)
+				title_lbl.add_theme_color_override("font_color", Color(0.98, 0.97, 0.94) if can_take else Color(0.62, 0.65, 0.72))
+				info_vb.add_child(title_lbl)
+
+				var rw_lbl := Label.new()
+				var lock_str := "  •  Требуется Ранг %s" % qrank if rank_locked else ""
+				rw_lbl.text = "Награда: +%d XP  •  +%d золота%s" % [int(qd["xp"]), int(qd["gold"]), lock_str]
+				rw_lbl.add_theme_font_size_override("font_size", 18)
+				rw_lbl.add_theme_color_override("font_color", Color(0.76, 0.86, 0.98))
+				info_vb.add_child(rw_lbl)
+
+				var cta_txt := "В бой!" if can_take else ("Закрыто" if rank_locked else "Готово")
+				var b_go := _mk_btn(cta_txt, Color(0.18, 0.62, 0.36) if can_take else Color(0.24, 0.26, 0.32), 178, 66, 22)
+				b_go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				b_go.disabled = not can_take
+				var q_cap: Dictionary = qd
+				b_go.pressed.connect(func(): _accept_guild_quest(q_cap))
+				chb.add_child(b_go)
+
 		if GameState.ROAD_TRIPS.has(town_id):
 			var trip: Dictionary = GameState.ROAD_TRIPS[town_id]
 			var target_id: String = String(trip["target"])
@@ -1142,12 +1400,34 @@ func _show_town_screen(tab: int = 0) -> void:
 			var req_lv: int = int(trip["req_lv"])
 			var already_open := GameState.unlocked_cities.find(target_id) >= 0
 			var ready_to_go := GameState.can_travel_from(town_id)
-			var road_text := ("🐎 Перейти в %s (открыт!)" % target_name) if already_open else (
-				("🐎 Отправиться в %s (Приключение в пути!)" % target_name) if ready_to_go else ("🔒 Караван в %s — прокачайся в Гильдии до Ур. %d (сейчас Ур. %d)" % [target_name, req_lv, GameState.party_level])
+			var road_ok := already_open or ready_to_go
+
+			var rcard := PanelContainer.new()
+			rcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rcard.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(Color(0.26, 0.86, 0.50) if road_ok else Color(0.45, 0.36, 0.42), road_ok, 0.94))
+			content.add_child(rcard)
+			anim_cards.append(rcard)
+
+			var rhb := HBoxContainer.new()
+			rhb.add_theme_constant_override("separation", 14)
+			rcard.add_child(rhb)
+
+			var rvb := VBoxContainer.new()
+			rvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rvb.add_theme_constant_override("separation", 4)
+			rhb.add_child(rvb)
+			rvb.add_child(UiThemeScript.make_pill_badge("КАРАВАН В НОВЫЙ ГОРОД" if road_ok else "ТРЕБУЕТСЯ УР. %d" % req_lv, Color(0.24, 0.82, 0.48) if road_ok else Color(0.68, 0.42, 0.42), 15))
+			var rl := Label.new()
+			rl.text = ("Путь открыт: %s" % target_name) if already_open else (
+				("Отправиться в %s (Приключение в пути!)" % target_name) if ready_to_go else ("Караван в %s откроется на Ур. %d (сейчас Ур. %d)" % [target_name, req_lv, GameState.party_level])
 			)
-			var b_road := _mk_btn(road_text, Color(0.16, 0.62, 0.34) if (already_open or ready_to_go) else Color(0.24, 0.20, 0.26), 0, 78, 24)
-			b_road.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b_road.disabled = (not already_open) and (not ready_to_go)
+			rl.autowrap_mode = TextServer.AUTOWRAP_WORD
+			rl.add_theme_font_size_override("font_size", 22)
+			rvb.add_child(rl)
+
+			var b_road := _mk_btn("В путь →" if road_ok else "Ур. %d" % req_lv, Color(0.16, 0.62, 0.34) if road_ok else Color(0.24, 0.22, 0.28), 178, 66, 22)
+			b_road.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b_road.disabled = not road_ok
 			var t_cap: Dictionary = trip
 			b_road.pressed.connect(func():
 				if already_open:
@@ -1156,50 +1436,90 @@ func _show_town_screen(tab: int = 0) -> void:
 				else:
 					_start_road_adventure(t_cap)
 			)
-			content.add_child(b_road)
+			rhb.add_child(b_road)
 	elif tab == 1:
-		# ГОСТИНИЦА — отдых, смена времени суток и сохранения
-		var inn_info := Label.new()
-		inn_info.text = "🛏 Гостиница (%s). Здесь отряд отдыхает до утра/вечера/ночи и сохраняет прогресс." % town_name
-		inn_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		inn_info.add_theme_font_size_override("font_size", 26)
-		content.add_child(inn_info)
-
 		if town_tier == 1:
+			var tod_card := PanelContainer.new()
+			tod_card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(Color(0.42, 0.74, 1.0), false, 0.92))
+			content.add_child(tod_card)
+			anim_cards.append(tod_card)
+
+			var tvb := VBoxContainer.new()
+			tvb.add_theme_constant_override("separation", 10)
+			tod_card.add_child(tvb)
+			var tl := Label.new()
+			tl.text = "Смена времени суток в %s" % town_name
+			tl.add_theme_font_size_override("font_size", 23)
+			tl.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+			tvb.add_child(tl)
+
 			var tod_row := HBoxContainer.new()
-			tod_row.alignment = BoxContainer.ALIGNMENT_CENTER
-			tod_row.add_theme_constant_override("separation", 14)
-			content.add_child(tod_row)
-			var tod_names := ["🌅 Утро", "☀️ День", "🌇 Вечер", "🌙 Ночь"]
+			tod_row.add_theme_constant_override("separation", 10)
+			tvb.add_child(tod_row)
+			var tod_names := ["Утро", "День", "Вечер", "Ночь"]
 			for ti in 4:
 				var idx_cap := ti
-				var bt := _mk_btn(String(tod_names[ti]), Color(0.26, 0.50, 0.78) if _town_tod_idx == ti else Color(0.18, 0.22, 0.34), 210, 68, 22)
+				var bt := Button.new()
+				bt.text = String(tod_names[ti])
+				bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				bt.custom_minimum_size = Vector2(0, 58)
+				bt.add_theme_font_size_override("font_size", 21)
+				UiThemeScript.style_dock_tab(bt, _town_tod_idx == ti, Color(0.32, 0.62, 0.96))
 				bt.pressed.connect(func():
 					_town_tod_idx = idx_cap
 					_show_town_screen(1)
 				)
 				tod_row.add_child(bt)
 
-		var b_rest := _mk_btn("☕ Отдохнуть в номере и сохраниться (Автосейв)", Color(0.20, 0.58, 0.36), 720, 80, 26)
-		b_rest.pressed.connect(func():
-			GameState.save_to_slot(0)
-			_show_town_screen(1)
-		)
-		content.add_child(b_rest)
-
-		var b_slot := _mk_btn("💾 Выбрать слот сохранения (1–5)", Color(0.26, 0.42, 0.72), 720, 80, 26)
-		b_slot.pressed.connect(func(): _show_saves_screen(true, false))
-		content.add_child(b_slot)
+		var inn_actions := [
+			{"badge": "ОТДЫХ + АВТОСЕЙВ", "col": Color(0.24, 0.78, 0.48), "title": "Отдохнуть в номере и сохраниться", "desc": "Восстанавливает силы отряда и записывает прогресс в автосейв.", "cta": "Отдохнуть", "act": "rest"},
+			{"badge": "РУЧНЫЕ СЛОТЫ", "col": Color(0.36, 0.62, 0.96), "title": "Выбрать слот сохранения (1–5)", "desc": "Сохранить историю в отдельный слот или загрузить старую запись.", "cta": "Слоты", "act": "slots"},
+		]
+		for ia in inn_actions:
+			var ic := PanelContainer.new()
+			ic.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(ia["col"] as Color, true, 0.92))
+			content.add_child(ic)
+			anim_cards.append(ic)
+			var ihb := HBoxContainer.new(); ihb.add_theme_constant_override("separation", 14); ic.add_child(ihb)
+			var ivb := VBoxContainer.new(); ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ivb.add_theme_constant_override("separation", 4); ihb.add_child(ivb)
+			ivb.add_child(UiThemeScript.make_pill_badge(String(ia["badge"]), ia["col"] as Color, 15))
+			var itl := Label.new(); itl.text = String(ia["title"]); itl.add_theme_font_size_override("font_size", 24); ivb.add_child(itl)
+			var idl := Label.new(); idl.text = String(ia["desc"]); idl.autowrap_mode = TextServer.AUTOWRAP_WORD; idl.add_theme_font_size_override("font_size", 18); idl.add_theme_color_override("font_color", Color(0.78, 0.84, 0.94)); ivb.add_child(idl)
+			var b_act := _mk_btn(String(ia["cta"]), ia["col"] as Color, 185, 66, 22)
+			b_act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var act_key := String(ia["act"])
+			b_act.pressed.connect(func():
+				if act_key == "rest":
+					GameState.save_to_slot(0)
+					_show_town_screen(1)
+				else:
+					_show_saves_screen(true, false)
+			)
+			ihb.add_child(b_act)
 	elif tab == 2:
-		# ТАВЕРНА — слухи и угощение для отряда (+Доверие и +XP)
+		var rumor_card := PanelContainer.new()
+		rumor_card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(Color(0.84, 0.56, 0.96), false, 0.92))
+		content.add_child(rumor_card)
+		anim_cards.append(rumor_card)
+		var rvb := VBoxContainer.new(); rvb.add_theme_constant_override("separation", 6); rumor_card.add_child(rvb)
+		rvb.add_child(UiThemeScript.make_pill_badge("СЛУХИ ТАВЕРНЫ", Color(0.84, 0.56, 0.96), 15))
 		var tav_info := Label.new()
-		tav_info.text = "🍻 Таверна (%s). Слухи: «Чтобы проехать в Город Валден, сначала докачайся до Ур. 3 в Гильдии!»" % town_name if town_tier == 1 else "🍻 Таверна (%s). Опытные наёмники советуют заточить оружие до +4 перед перевалом в Соларис!" % town_name
-		tav_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tav_info.text = "«Чтобы проехать в Город Валден, сначала докачайся до Ур. 3 в Гильдии!»" if town_tier == 1 else "«Опытные наёмники советуют заточить оружие до +4 перед перевалом в Соларис!»"
 		tav_info.autowrap_mode = TextServer.AUTOWRAP_WORD
-		tav_info.add_theme_font_size_override("font_size", 26)
-		content.add_child(tav_info)
+		tav_info.add_theme_font_size_override("font_size", 22)
+		rvb.add_child(tav_info)
 
-		var b_meal := _mk_btn("🍖 Угостить отряд ужином (+1 Доверие всем, +20 XP) — 45 золота", Color(0.58, 0.30, 0.62), 920, 84, 25)
+		var meal_card := PanelContainer.new()
+		meal_card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(Color(1.0, 0.68, 0.36), GameState.gold >= 45, 0.92))
+		content.add_child(meal_card)
+		anim_cards.append(meal_card)
+		var mhb := HBoxContainer.new(); mhb.add_theme_constant_override("separation", 14); meal_card.add_child(mhb)
+		var mvb := VBoxContainer.new(); mvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mvb.add_theme_constant_override("separation", 4); mhb.add_child(mvb)
+		mvb.add_child(UiThemeScript.make_pill_badge("УЖИН ОТРЯДА • 45 ЗОЛОТА", Color(1.0, 0.68, 0.36), 15))
+		var mtl := Label.new(); mtl.text = "Угостить отряд фирменным ужином"; mtl.add_theme_font_size_override("font_size", 24); mvb.add_child(mtl)
+		var mdl := Label.new(); mdl.text = "Даёт +1 Доверие всем героиням в отряде и +20 XP."; mdl.add_theme_font_size_override("font_size", 18); mdl.add_theme_color_override("font_color", Color(0.80, 0.86, 0.96)); mvb.add_child(mdl)
+		var b_meal := _mk_btn("Угостить", Color(0.18, 0.62, 0.36), 185, 66, 22)
+		b_meal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b_meal.disabled = GameState.gold < 45
 		b_meal.pressed.connect(func():
 			if GameState.gold < 45: return
@@ -1210,13 +1530,12 @@ func _show_town_screen(tab: int = 0) -> void:
 			GameState.save_to_slot(0)
 			_show_town_screen(2)
 		)
-		content.add_child(b_meal)
+		mhb.add_child(b_meal)
 	elif tab == 3:
-		# КУЗНИЦА — заточка оружия с лимитом по размеру города
 		var f_hdr := Label.new()
-		f_hdr.text = "⚒ Кузница (%s) — максимальная заточка здесь: +%d" % [town_name, max_wlv]
-		f_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		f_hdr.add_theme_font_size_override("font_size", 25)
+		f_hdr.text = "КУЗНИЦА (%s) — предел заточки в этом городе: +%d" % [town_name, max_wlv]
+		f_hdr.add_theme_font_size_override("font_size", 22)
+		f_hdr.add_theme_color_override("font_color", Color(1.0, 0.74, 0.44))
 		content.add_child(f_hdr)
 
 		for slug in GameState.unlocked_heroes:
@@ -1226,43 +1545,68 @@ func _show_town_screen(tab: int = 0) -> void:
 			var o_cost := wlv
 			var s_cap: String = String(slug)
 			var at_cap := wlv >= max_wlv
-			var cap_hint := "  [Предел кузницы! Езжай в более крупный город]" if at_cap else "  |  Цена: %d💰, %d⛏" % [g_cost, o_cost]
-			var b := _mk_btn(
-				"⚒ %s — %s (+%d → +%d)%s" % [
-					String(spec["name"]), String(spec["weapon"]), wlv, wlv + 1, cap_hint
-				],
-				Color(0.58, 0.32, 0.16), 0, 70, 22
-			)
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.disabled = at_cap or GameState.gold < g_cost or GameState.ore < o_cost
-			b.pressed.connect(func():
-				if at_cap or GameState.gold < g_cost or GameState.ore < o_cost: return
+			var can_up := (not at_cap) and GameState.gold >= g_cost and GameState.ore >= o_cost
+
+			var card := PanelContainer.new()
+			card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(Color(1.0, 0.56, 0.26) if can_up else Color(0.36, 0.36, 0.44), can_up, 0.92))
+			content.add_child(card)
+			anim_cards.append(card)
+
+			var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 14); card.add_child(hb)
+			hb.add_child(UiThemeScript.make_framed_portrait(GameState.load_portrait_texture(s_cap), Vector2(78, 78), false))
+
+			var ivb := VBoxContainer.new(); ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ivb.alignment = BoxContainer.ALIGNMENT_CENTER; ivb.add_theme_constant_override("separation", 4); hb.add_child(ivb)
+			var tl := Label.new(); tl.text = "%s — %s (+%d → +%d)" % [String(spec["name"]), String(spec["weapon"]), wlv, wlv + 1]; tl.add_theme_font_size_override("font_size", 22); ivb.add_child(tl)
+			var sl := Label.new()
+			sl.text = "Предел кузницы! Езжай в более крупный город" if at_cap else "Цена: %d золота • %d руды  |  АТК сейчас: %d" % [g_cost, o_cost, GameState.get_hero_atk(s_cap)]
+			sl.add_theme_font_size_override("font_size", 17)
+			sl.add_theme_color_override("font_color", Color(0.78, 0.84, 0.94))
+			ivb.add_child(sl)
+
+			var b_up := _mk_btn("Макс." if at_cap else "Заточить", Color(0.18, 0.62, 0.36) if can_up else Color(0.28, 0.26, 0.32), 178, 64, 21)
+			b_up.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b_up.disabled = not can_up
+			b_up.pressed.connect(func():
+				if not can_up: return
 				GameState.gold -= g_cost
 				GameState.ore -= o_cost
 				GameState.weapon_levels[s_cap] = wlv + 1
 				GameState.save_to_slot(0)
 				_show_town_screen(3)
 			)
-			content.add_child(b)
+			hb.add_child(b_up)
 	elif tab == 4:
-		# ЛАВКА ЗЕЛИЙ — зелья HP, руда, эликсиры опыта, кристаллы
 		var items: Array = [
-			{"label": "🧪 Зелье HP (+110 HP в боях) — 40 золота", "cost": 40, "act": "pot", "min_tier": 1},
-			{"label": "⛏ Мешок руды (для кузницы) — 35 золота", "cost": 35, "act": "ore", "min_tier": 1},
-			{"label": "📘 Эликсир опыта (+40 XP отряду) — 75 золота", "cost": 75, "act": "xp", "min_tier": 1},
-			{"label": "💎 Магический кристалл (только в городах) — 60 золота", "cost": 60, "act": "cry", "min_tier": 2},
+			{"badge": "РАСХОДНИК", "col": Color(0.32, 0.88, 0.56), "title": "Зелье лечения HP", "desc": "Восстанавливает +110 HP в дуэлях и боях.", "cost": 40, "act": "pot", "min_tier": 1},
+			{"badge": "РЕСУРС",    "col": Color(0.74, 0.80, 0.90), "title": "Мешок кузнечной руды", "desc": "+1 руда для заточки оружия в Кузнице.", "cost": 35, "act": "ore", "min_tier": 1},
+			{"badge": "ПРОКАЧКА",  "col": Color(0.36, 0.78, 1.00), "title": "Эликсир опыта", "desc": "Мгновенно даёт +40 XP всему отряду.", "cost": 75, "act": "xp", "min_tier": 1},
+			{"badge": "РЕДКОЕ",    "col": Color(0.76, 0.46, 1.00), "title": "Магический кристалл", "desc": "Доступно в крупных городах (Валден и Соларис).", "cost": 60, "act": "cry", "min_tier": 2},
 		]
 		for it in items:
 			var min_t: int = int(it["min_tier"])
 			var cost: int = int(it["cost"])
 			var act: String = String(it["act"])
 			var locked_by_tier := town_tier < min_t
-			var txt_lbl: String = String(it["label"]) + ("  [Доступно в Валдене]" if locked_by_tier else "")
-			var b := _mk_btn(txt_lbl, Color(0.18, 0.44, 0.42), 0, 74, 24)
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.disabled = locked_by_tier or GameState.gold < cost
-			b.pressed.connect(func():
-				if locked_by_tier or GameState.gold < cost: return
+			var can_buy := (not locked_by_tier) and GameState.gold >= cost
+
+			var card := PanelContainer.new()
+			card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(it["col"] as Color if can_buy else Color(0.34, 0.36, 0.44), can_buy, 0.92))
+			content.add_child(card)
+			anim_cards.append(card)
+
+			var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 14); card.add_child(hb)
+			var ivb := VBoxContainer.new(); ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ivb.add_theme_constant_override("separation", 4); hb.add_child(ivb)
+			var thb := HBoxContainer.new(); thb.add_theme_constant_override("separation", 8); ivb.add_child(thb)
+			thb.add_child(UiThemeScript.make_pill_badge(String(it["badge"]), it["col"] as Color, 15))
+			thb.add_child(UiThemeScript.make_pill_badge("%d ЗОЛОТА" % cost, Color(0.96, 0.76, 0.24), 15))
+			var tl := Label.new(); tl.text = String(it["title"]); tl.add_theme_font_size_override("font_size", 23); ivb.add_child(tl)
+			var dl := Label.new(); dl.text = "Откроется в Городе Валден" if locked_by_tier else String(it["desc"]); dl.add_theme_font_size_override("font_size", 17); dl.add_theme_color_override("font_color", Color(0.78, 0.84, 0.94)); ivb.add_child(dl)
+
+			var b_buy := _mk_btn("Закрыто" if locked_by_tier else "Купить", Color(0.18, 0.62, 0.36) if can_buy else Color(0.28, 0.26, 0.32), 178, 64, 21)
+			b_buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b_buy.disabled = not can_buy
+			b_buy.pressed.connect(func():
+				if not can_buy: return
 				GameState.gold -= cost
 				if act == "pot": GameState.potions += 1
 				elif act == "ore": GameState.ore += 1
@@ -1271,18 +1615,13 @@ func _show_town_screen(tab: int = 0) -> void:
 				GameState.save_to_slot(0)
 				_show_town_screen(4)
 			)
-			content.add_child(b)
+			hb.add_child(b_buy)
 	else:
-		# ТРЕНИРОВОЧНАЯ ПЛОЩАДКА — прокачка скиллов (в деревне ограничена базовыми до Ур. 2!)
 		var tr_hdr := Label.new()
-		if town_tier == 1:
-			tr_hdr.text = "🥋 Тренировочная площадка (%s) — только базовые скиллы (макс. Ур. %d!)" % [town_name, max_slv]
-		elif town_tier == 2:
-			tr_hdr.text = "🥋 Академия боя (%s) — продвинутые скиллы (до Ур. %d)" % [town_name, max_slv]
-		else:
-			tr_hdr.text = "🥋 Королевская арена (%s) — мастерские скиллы (до Ур. %d)" % [town_name, max_slv]
-		tr_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tr_hdr.add_theme_font_size_override("font_size", 25)
+		tr_hdr.text = ("ТРЕНИРОВКА (%s) — базовые скиллы (макс. Ур.%d)" % [town_name, max_slv]) if town_tier == 1 else (
+			("АКАДЕМИЯ БОЯ (%s) — продвинутые скиллы (до Ур.%d)" % [town_name, max_slv]) if town_tier == 2 else ("КОРОЛЕВСКАЯ АРЕНА (%s) — мастерские скиллы (до Ур.%d)" % [town_name, max_slv])
+		)
+		tr_hdr.add_theme_font_size_override("font_size", 22)
 		tr_hdr.add_theme_color_override("font_color", Color(1.0, 0.88, 0.52))
 		content.add_child(tr_hdr)
 
@@ -1292,28 +1631,41 @@ func _show_town_screen(tab: int = 0) -> void:
 			var cost := 60 * slv
 			var s_cap: String = String(slug)
 			var at_cap := slv >= max_slv
-			var hint := "  [Максимум базовых скиллов! Езжай в Валден для Ур. 3+]" if (at_cap and town_tier == 1) else ("  [Максимум этого города]" if at_cap else "  |  Цена: %d💰 (+18%% силы навыков)" % cost)
-			var b := _mk_btn(
-				"🥋 %s — Скиллы Ур.%d → Ур.%d%s" % [String(spec["name"]), slv, slv + 1, hint],
-				Color(0.64, 0.24, 0.34), 0, 70, 22
-			)
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.disabled = at_cap or GameState.gold < cost
-			b.pressed.connect(func():
-				if at_cap or GameState.gold < cost: return
+			var can_up := (not at_cap) and GameState.gold >= cost
+
+			var card := PanelContainer.new()
+			card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(Color(0.96, 0.44, 0.56) if can_up else Color(0.36, 0.36, 0.44), can_up, 0.92))
+			content.add_child(card)
+			anim_cards.append(card)
+
+			var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 14); card.add_child(hb)
+			hb.add_child(UiThemeScript.make_framed_portrait(GameState.load_portrait_texture(s_cap), Vector2(78, 78), false))
+			var ivb := VBoxContainer.new(); ivb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ivb.alignment = BoxContainer.ALIGNMENT_CENTER; ivb.add_theme_constant_override("separation", 4); hb.add_child(ivb)
+			var tl := Label.new(); tl.text = "%s — Навыки Ур.%d → Ур.%d" % [String(spec["name"]), slv, slv + 1]; tl.add_theme_font_size_override("font_size", 22); ivb.add_child(tl)
+			var dl := Label.new()
+			dl.text = ("Максимум базовых скиллов! Езжай в Валден для Ур.3+" if (at_cap and town_tier == 1) else ("Максимум этого города" if at_cap else "Цена: %d золота  •  +18%% к силе навыков" % cost))
+			dl.add_theme_font_size_override("font_size", 17)
+			dl.add_theme_color_override("font_color", Color(0.78, 0.84, 0.94))
+			ivb.add_child(dl)
+
+			var b_up := _mk_btn("Макс." if at_cap else "Учить", Color(0.18, 0.62, 0.36) if can_up else Color(0.28, 0.26, 0.32), 178, 64, 21)
+			b_up.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b_up.disabled = not can_up
+			b_up.pressed.connect(func():
+				if not can_up: return
 				GameState.gold -= cost
 				GameState.skill_levels[s_cap] = slv + 1
 				GameState.save_to_slot(0)
 				_show_town_screen(5)
 			)
-			content.add_child(b)
+			hb.add_child(b_up)
 
 		var spar_row := HBoxContainer.new()
 		spar_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		spar_row.add_theme_constant_override("separation", 12)
 		content.add_child(spar_row)
 
-		var b_spar := _mk_btn("⚔️ Спарринг-дуэль 1-на-1 (+40 XP, +30💰)", Color(0.24, 0.44, 0.72), 0, 74, 23)
+		var b_spar := _mk_btn("Спарринг-дуэль 1v1 (+40 XP, +30 зол.)", Color(0.24, 0.44, 0.72), 0, 68, 21)
 		b_spar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b_spar.pressed.connect(func():
 			_active_quest = {"id": "q_spar", "xp": 40, "gold": 30, "ore": 0, "crystal": 0, "unlock": [], "repeatable": true}
@@ -1322,7 +1674,7 @@ func _show_town_screen(tab: int = 0) -> void:
 		)
 		spar_row.add_child(b_spar)
 
-		var b_tact := _mk_btn("♟ Пошаговый тактический бой 6×4 (+60 XP, +55💰)", Color(0.22, 0.56, 0.42), 0, 74, 23)
+		var b_tact := _mk_btn("Тактический бой 6×4 (+60 XP, +55 зол.)", Color(0.22, 0.56, 0.42), 0, 68, 21)
 		b_tact.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b_tact.pressed.connect(func():
 			_active_quest = {"id": "q_spar_tact", "xp": 60, "gold": 55, "ore": 1, "crystal": 0, "unlock": [], "repeatable": true}
@@ -1331,51 +1683,122 @@ func _show_town_screen(tab: int = 0) -> void:
 		)
 		spar_row.add_child(b_tact)
 
+	UiThemeScript.animate_stagger(anim_cards, 0.035)
 
-func _add_building_npc(parent: VBoxContainer, tab: int, town_name: String, town_tier: int) -> void:
+	# 3. Bottom Navigation Dock (clean RPG tabs + pulsing notification dots!)
+	var dock_p := PanelContainer.new()
+	dock_p.add_theme_stylebox_override("panel", UiThemeScript.make_dock_box())
+	vb.add_child(dock_p)
+
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 8)
+	dock_p.add_child(tabs)
+
+	var can_forge := _can_upgrade_any_weapon(max_wlv)
+	var can_train := _can_upgrade_any_skill(max_slv)
+	var tab_defs := [
+		{"i": 0, "t": "Гильдия",     "c": Color(0.84, 0.58, 0.18), "dot": false},
+		{"i": 1, "t": "Гостиница",   "c": Color(0.28, 0.56, 0.88), "dot": false},
+		{"i": 2, "t": "Таверна",     "c": Color(0.68, 0.36, 0.82), "dot": false},
+		{"i": 3, "t": "Кузница",     "c": Color(0.88, 0.44, 0.20), "dot": can_forge},
+		{"i": 4, "t": "Лавка",       "c": Color(0.22, 0.68, 0.48), "dot": false},
+		{"i": 5, "t": "Тренировка",  "c": Color(0.84, 0.30, 0.42), "dot": can_train},
+	]
+	for td in tab_defs:
+		var ti: int = int(td["i"])
+		var b_tab := Button.new()
+		b_tab.text = String(td["t"])
+		b_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_tab.custom_minimum_size = Vector2(0, 62)
+		b_tab.add_theme_font_size_override("font_size", 20)
+		UiThemeScript.style_dock_tab(b_tab, tab == ti, td["c"] as Color)
+		b_tab.pressed.connect(func(): _show_town_screen(ti))
+		tabs.add_child(b_tab)
+		if bool(td["dot"]) and tab != ti:
+			UiThemeScript.add_notif_dot(b_tab)
+
+	var b_chars := Button.new()
+	b_chars.text = "Отряд (%d)" % GameState.unlocked_heroes.size()
+	b_chars.custom_minimum_size = Vector2(168, 62)
+	b_chars.add_theme_font_size_override("font_size", 20)
+	UiThemeScript.style_dock_tab(b_chars, false, Color(0.56, 0.36, 0.82))
+	b_chars.pressed.connect(func(): _show_characters_screen(false))
+	tabs.add_child(b_chars)
+
+	var b_map := Button.new()
+	b_map.text = "Карта мира"
+	b_map.custom_minimum_size = Vector2(168, 62)
+	b_map.add_theme_font_size_override("font_size", 20)
+	UiThemeScript.style_dock_tab(b_map, false, Color(0.30, 0.64, 0.88))
+	b_map.pressed.connect(_show_world_map)
+	tabs.add_child(b_map)
+
+
+func _add_building_npc(parent: HBoxContainer, tab: int, town_name: String, town_tier: int) -> void:
 	var npcs := [
-		{"name": "Мирель • Секретарь гильдии", "portrait": "res://assets/portraits/portrait_aoi.png",    "col": Color(0.95, 0.78, 0.32), "line": "«Добро пожаловать в Гильдию %s! Бери заказы своего ранга, чтобы открыть новых напарниц и путь в соседний город.»" % town_name},
-		{"name": "Лина • Хозяйка гостиницы",   "portrait": "res://assets/portraits/portrait_yuki.png",   "col": Color(0.55, 0.82, 1.00), "line": "«Устали с дороги? Отдохните до утра или вечера — я сохраню ваши записи в книге постояльцев!»"},
-		{"name": "Мила • Трактирщица",         "portrait": "res://assets/portraits/portrait_mila.png",   "col": Color(1.00, 0.68, 0.42), "line": "«Горячий ужин поднимает боевой дух! Говорят, в Паучьем овраге и Склепе спрятаны редкие кристаллы...»"},
-		{"name": "Тара • Мастер-кузнец",       "portrait": "res://assets/portraits/portrait_tara.png",   "col": Color(1.00, 0.52, 0.30), "line": "«Неси руду и золото — наточу любое оружие! Правда, в этой кузнице предел +%d, выше куют только в больших городах.»" % GameState.get_town_max_weapon_lv(town_tier)},
-		{"name": "Клевер • Травница-алхимик",  "portrait": "res://assets/portraits/portrait_clover.png", "col": Color(0.45, 0.94, 0.58), "line": "«Свежие лечебные отвары и эликсиры опыта! Перед боссом обязательно возьми пару зелий HP.»"},
-		{"name": "Рика • Наставница арены",    "portrait": "res://assets/portraits/portrait_rika.png",   "col": Color(0.96, 0.45, 0.52), "line": "«Хочешь отточить навыки или проверить тактику на сетке 6×4? Выходи на площадку!»"},
+		{"name": "Мирель", "role": "Секретарь гильдии", "slug": "aoi",    "col": Color(0.95, 0.78, 0.32), "line": "«Добро пожаловать в Гильдию %s! Бери заказы своего ранга, чтобы открыть новых напарниц и путь в соседний город.»" % town_name},
+		{"name": "Лина",   "role": "Хозяйка гостиницы", "slug": "yuki",   "col": Color(0.55, 0.82, 1.00), "line": "«Устали с дороги? Отдохните до утра или вечера — я сохраню ваши записи в книге постояльцев!»"},
+		{"name": "Мила",   "role": "Трактирщица",       "slug": "mila",   "col": Color(1.00, 0.68, 0.42), "line": "«Горячий ужин поднимает боевой дух! Говорят, в Паучьем овраге и Склепе спрятаны редкие кристаллы...»"},
+		{"name": "Тара",   "role": "Мастер-кузнец",     "slug": "tara",   "col": Color(1.00, 0.52, 0.30), "line": "«Неси руду и золото — наточу любое оружие! В этой кузнице предел +%d, выше куют в крупных городах.»" % GameState.get_town_max_weapon_lv(town_tier)},
+		{"name": "Клевер", "role": "Травница-алхимик",  "slug": "clover", "col": Color(0.45, 0.94, 0.58), "line": "«Свежие лечебные отвары и эликсиры опыта! Перед боссом обязательно возьми пару зелий HP.»"},
+		{"name": "Рика",   "role": "Наставница арены",  "slug": "rika",   "col": Color(0.96, 0.45, 0.52), "line": "«Хочешь отточить навыки или проверить тактику на сетке 6×4? Выходи на площадку!»"},
 	]
 	var npc: Dictionary = npcs[clampi(tab, 0, npcs.size() - 1)]
+	var npc_slug: String = String(npc["slug"])
+
+	var left_col := VBoxContainer.new()
+	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_col.size_flags_stretch_ratio = 0.85
+	left_col.alignment = BoxContainer.ALIGNMENT_END
+	left_col.add_theme_constant_override("separation", 10)
+	parent.add_child(left_col)
+
+	var stage := Control.new()
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_col.add_child(stage)
+
+	var body_tex := load("res://assets/sprites/sprite_%s_battle_idle_00.png" % npc_slug) as Texture2D
+	if body_tex == null:
+		body_tex = load("res://assets/portraits/portrait_%s.png" % npc_slug) as Texture2D
+	var spr := TextureRect.new()
+	spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	spr.texture = body_tex
+	spr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	spr.offset_top = 8; spr.offset_bottom = 16
+	spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(spr)
+
+	var tw := spr.create_tween().set_loops()
+	tw.tween_property(spr, "position:y", -8.0, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(spr, "position:y", 4.0, 1.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiThemeScript.make_panel_box(Color(1, 1, 1, 0.94), 18, 10))
-	parent.add_child(card)
-
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 16)
-	card.add_child(hb)
-
-	var p_wrap := UiThemeScript.make_framed_portrait(load(String(npc["portrait"])) as Texture2D, Vector2(108, 108), false)
-	hb.add_child(p_wrap)
-	var p_rect := p_wrap.get_node("PortraitImg") as TextureRect
-
-	# Gentle looping breathing animation strictly inside ornate golden portrait frame!
-	var tw := p_rect.create_tween().set_loops()
-	tw.tween_property(p_rect, "scale", Vector2(1.03, 0.97), 0.75).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(p_rect, "scale", Vector2(0.98, 1.03), 0.75).set_trans(Tween.TRANS_SINE)
+	card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(npc["col"] as Color, true, 0.92))
+	left_col.add_child(card)
 
 	var tvb := VBoxContainer.new()
-	tvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tvb.alignment = BoxContainer.ALIGNMENT_CENTER
-	tvb.add_theme_constant_override("separation", 4)
-	hb.add_child(tvb)
+	tvb.add_theme_constant_override("separation", 6)
+	card.add_child(tvb)
 
+	var nhb := HBoxContainer.new()
+	nhb.add_theme_constant_override("separation", 8)
+	tvb.add_child(nhb)
 	var n_lbl := Label.new()
 	n_lbl.text = String(npc["name"])
-	n_lbl.add_theme_font_size_override("font_size", 22)
+	n_lbl.add_theme_font_size_override("font_size", 24)
 	n_lbl.add_theme_color_override("font_color", npc["col"] as Color)
-	tvb.add_child(n_lbl)
+	nhb.add_child(n_lbl)
+	nhb.add_child(UiThemeScript.make_pill_badge(String(npc["role"]), npc["col"] as Color, 14))
 
 	var l_lbl := Label.new()
 	l_lbl.text = String(npc["line"])
 	l_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	l_lbl.add_theme_font_size_override("font_size", 20)
-	l_lbl.add_theme_color_override("font_color", Color(0.90, 0.93, 0.98))
+	l_lbl.add_theme_font_size_override("font_size", 19)
+	l_lbl.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98))
 	tvb.add_child(l_lbl)
 
 
@@ -1712,43 +2135,129 @@ func _on_battle_finished(victory: bool, rewards: Dictionary) -> void:
 
 func _show_battle_result(victory: bool, gain_xp: int, lv_ups: int, gain_gold: int, gain_ore: int, new_heroes: Array[String], arrived_city: String) -> void:
 	_clear_screen()
-	_make_bg("res://assets/ui/town_city_bg.png" if not arrived_city.is_empty() else "res://assets/ui/town_village_bg.png", 0.68)
+	_make_bg("res://assets/ui/town_city_bg.png" if not arrived_city.is_empty() else "res://assets/ui/town_village_bg.png", 0.56)
+
+	var split := HBoxContainer.new()
+	split.set_anchors_preset(Control.PRESET_FULL_RECT)
+	split.offset_left = 72; split.offset_top = 48; split.offset_right = -72; split.offset_bottom = -48
+	split.add_theme_constant_override("separation", 36)
+	_screen_root.add_child(split)
+
+	# Left: Animated MVP Heroine Showcase
+	var mvp_slug := String(GameState.party[0]) if not GameState.party.is_empty() else "rin"
+	var mvp_stage := Control.new()
+	mvp_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mvp_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mvp_stage.size_flags_stretch_ratio = 0.85
+	split.add_child(mvp_stage)
+
+	var mvp_tex := load("res://assets/sprites/sprite_%s_battle_idle_00.png" % mvp_slug) as Texture2D
+	if mvp_tex == null:
+		mvp_tex = GameState.load_portrait_texture(mvp_slug)
+	var mvp_spr := TextureRect.new()
+	mvp_spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mvp_spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mvp_spr.texture = mvp_tex
+	mvp_spr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mvp_spr.modulate = Color(1.0, 1.0, 1.0, 0.0) if victory else Color(0.65, 0.68, 0.78, 0.0)
+	mvp_stage.add_child(mvp_spr)
+	var mtw := mvp_spr.create_tween()
+	mtw.tween_property(mvp_spr, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_CUBIC)
+
+	# Right: Collector Victory / Reward Card
+	var accent := Color(0.36, 0.94, 0.56) if victory else Color(1.0, 0.40, 0.40)
+	if victory and not arrived_city.is_empty():
+		accent = Color(1.0, 0.86, 0.30)
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card.size_flags_stretch_ratio = 1.25
+	card.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(accent, true, 0.94))
+	split.add_child(card)
 
 	var vb := VBoxContainer.new()
-	vb.set_anchors_preset(Control.PRESET_CENTER)
-	vb.offset_left = -460; vb.offset_right = 460; vb.offset_top = -300; vb.offset_bottom = 300
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 20)
-	_screen_root.add_child(vb)
+	vb.add_theme_constant_override("separation", 18)
+	card.add_child(vb)
 
 	var title := Label.new()
 	if not victory:
 		title.text = "ПОРАЖЕНИЕ / ОТСТУПЛЕНИЕ"
 		title.add_theme_color_override("font_color", Color(1.0, 0.42, 0.42))
 	elif not arrived_city.is_empty():
-		title.text = "🎉 ПРИБЫТИЕ В %s!" % arrived_city.to_upper()
+		title.text = "★ ПРИБЫТИЕ В %s!" % arrived_city.to_upper()
 		title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.42))
 	else:
-		title.text = "★ КВЕСТ ВЫПОЛНЕН!"
+		title.text = "★ ПОБЕДА! КВЕСТ ВЫПОЛНЕН!"
 		title.add_theme_color_override("font_color", Color(0.45, 0.96, 0.58))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.10, 0.95))
+	title.add_theme_constant_override("outline_size", 5)
 	vb.add_child(title)
 
-	var details := Label.new()
 	if victory:
-		var lv_txt := ("\n🏅 ПОВЫШЕНИЕ! Ранг %s (Ур. %d)!" % [GameState.get_party_rank(), GameState.party_level]) if lv_ups > 0 else ("\n🏅 Ранг %s • Ур. %d (%d/%d XP)" % [GameState.get_party_rank(), GameState.party_level, GameState.party_xp, GameState.xp_for_next_level()])
-		var hero_txt := ""
-		if not new_heroes.is_empty():
-			hero_txt = "\n★ Новые напарницы в отряде: %s" % ", ".join(new_heroes)
-		details.text = "Награда: +%d XP   •   +%d золота   •   +%d руды%s%s" % [gain_xp, gain_gold, gain_ore, lv_txt, hero_txt]
-	else:
-		details.text = "Отряд вернулся в город для отдыха. Подкачайся в Гильдии или заточи оружие в Кузнице!"
-	details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	details.autowrap_mode = TextServer.AUTOWRAP_WORD
-	details.add_theme_font_size_override("font_size", 28)
-	vb.add_child(details)
+		var chips := HBoxContainer.new()
+		chips.alignment = BoxContainer.ALIGNMENT_CENTER
+		chips.add_theme_constant_override("separation", 12)
+		vb.add_child(chips)
+		chips.add_child(UiThemeScript.make_pill_badge("+%d XP" % gain_xp, Color(0.36, 0.80, 1.0), 22))
+		chips.add_child(UiThemeScript.make_pill_badge("+%d ЗОЛОТА" % gain_gold, Color(1.0, 0.78, 0.24), 22))
+		if gain_ore > 0:
+			chips.add_child(UiThemeScript.make_pill_badge("+%d РУДЫ" % gain_ore, Color(0.76, 0.82, 0.92), 22))
 
-	var btn_ok := _mk_btn("Войти в %s →" % arrived_city if not arrived_city.is_empty() else "Вернуться в Гильдию →", Color(0.18, 0.60, 0.36), 540, 82, 28)
+		var prank := GameState.get_party_rank()
+		var xp_hdr := Label.new()
+		xp_hdr.text = ("★ ПОВЫШЕНИЕ! РАНГ %s (УР. %d)" % [prank, GameState.party_level]) if lv_ups > 0 else ("РАНГ %s  •  УР. %d  (%d/%d XP)" % [prank, GameState.party_level, GameState.party_xp, GameState.xp_for_next_level()])
+		xp_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		xp_hdr.add_theme_font_size_override("font_size", 24)
+		xp_hdr.add_theme_color_override("font_color", GameState.get_rank_color(prank))
+		vb.add_child(xp_hdr)
+
+		var xp_bar := ProgressBar.new()
+		xp_bar.show_percentage = false
+		xp_bar.custom_minimum_size = Vector2(0, 22)
+		xp_bar.max_value = float(GameState.xp_for_next_level())
+		xp_bar.value = 0.0
+		var xbg := StyleBoxFlat.new(); xbg.bg_color = Color(0.05, 0.06, 0.12, 0.95); xbg.set_corner_radius_all(8)
+		var xfl := StyleBoxFlat.new(); xfl.bg_color = Color(0.34, 0.84, 1.0); xfl.set_corner_radius_all(8)
+		xp_bar.add_theme_stylebox_override("background", xbg)
+		xp_bar.add_theme_stylebox_override("fill", xfl)
+		vb.add_child(xp_bar)
+		var xtw := xp_bar.create_tween()
+		xtw.tween_property(xp_bar, "value", float(GameState.party_xp), 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+		if not new_heroes.is_empty():
+			var nh_panel := PanelContainer.new()
+			nh_panel.add_theme_stylebox_override("panel", UiThemeScript.make_card_box(Color(1.0, 0.82, 0.28), true, 0.94))
+			vb.add_child(nh_panel)
+			var nh_vb := VBoxContainer.new(); nh_vb.alignment = BoxContainer.ALIGNMENT_CENTER; nh_vb.add_theme_constant_override("separation", 10); nh_panel.add_child(nh_vb)
+			var nh_lbl := Label.new()
+			nh_lbl.text = "★ НОВЫЕ ГЕРОИНИ ПРИСОЕДИНИЛИСЬ К ОТРЯДУ!"
+			nh_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			nh_lbl.add_theme_font_size_override("font_size", 22)
+			nh_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.40))
+			nh_vb.add_child(nh_lbl)
+
+			var nh_row := HBoxContainer.new(); nh_row.alignment = BoxContainer.ALIGNMENT_CENTER; nh_row.add_theme_constant_override("separation", 16); nh_vb.add_child(nh_row)
+			for nslug in new_heroes:
+				var ns: String = String(nslug)
+				var hcard := VBoxContainer.new(); hcard.alignment = BoxContainer.ALIGNMENT_CENTER; hcard.add_theme_constant_override("separation", 4); nh_row.add_child(hcard)
+				hcard.add_child(UiThemeScript.make_framed_portrait(GameState.load_portrait_texture(ns), Vector2(96, 96), false, Color(1.0, 0.86, 0.34)))
+				var nl := Label.new()
+				nl.text = String(GameState.hero_db.get(ns, {}).get("name", ns.capitalize()))
+				nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				nl.add_theme_font_size_override("font_size", 20)
+				hcard.add_child(nl)
+	else:
+		var details := Label.new()
+		details.text = "Отряд вернулся в город для отдыха. Подкачайся в Гильдии, заточи оружие в Кузнице или возьми зелья в Лавке!"
+		details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		details.autowrap_mode = TextServer.AUTOWRAP_WORD
+		details.add_theme_font_size_override("font_size", 24)
+		vb.add_child(details)
+
+	var btn_ok := _mk_btn("Войти в %s →" % arrived_city if not arrived_city.is_empty() else "Вернуться в Гильдию →", Color(0.18, 0.60, 0.36), 460, 76, 26)
+	btn_ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn_ok.pressed.connect(func(): _show_town_screen(0))
 	vb.add_child(btn_ok)

@@ -69,6 +69,8 @@ var _heroes: Array = []
 var _enemies: Array = []
 var _hero_cards: Array = []
 var _float_texts: Array = []
+var _slash_vfx: Array = []
+var _slash_tex: ImageTexture
 var _portraits: Dictionary = {}
 
 var _active_hero_idx := 0
@@ -104,11 +106,47 @@ func _ready() -> void:
 		if t != null:
 			_portraits[slug] = t
 	_build_env_and_arena()
+	_slash_tex = _make_slash_tex()
 	_build_vfx()
 	_build_ui()
 	_spawn_heroes()
 	_spawn_enemies()
 	_update_hud()
+
+
+func _make_slash_tex() -> ImageTexture:
+	var sz := 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var c := float(sz) * 0.5
+	for y in sz:
+		for x in sz:
+			var nx := (float(x) - c) / c
+			var ny := (float(y) - c) / c
+			var r1 := sqrt(nx * nx + ny * ny)
+			var r2 := sqrt(pow(nx + 0.24, 2.0) + pow(ny + 0.14, 2.0))
+			if r1 < 0.94 and r1 > 0.34 and r2 > 0.62 and nx > -0.35:
+				var edge := clampf((0.94 - r1) * 7.0, 0.0, 1.0) * clampf((r2 - 0.62) * 5.0, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1.0, 0.98, 0.92, clampf(edge * 1.35, 0.0, 1.0)))
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+
+func _spawn_slash_vfx(world_pos: Vector3, col: Color, big: bool = false) -> void:
+	if _slash_tex == null: return
+	var s := Sprite3D.new()
+	s.texture = _slash_tex
+	s.pixel_size = 0.020 if big else 0.014
+	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	s.shaded = false
+	s.no_depth_test = true
+	s.render_priority = 8
+	s.position = world_pos + Vector3(0.0, 1.05, 0.35)
+	s.modulate = col * Color(1.35, 1.35, 1.35, 1.0)
+	s.rotation_degrees.z = randf_range(-38.0, 38.0)
+	s.scale = Vector3(0.55, 0.55, 1.0)
+	add_child(s)
+	_slash_vfx.append({"node": s, "age": 0.0, "dur": 0.26 if big else 0.20, "col": col})
 
 
 func _make_circle_tex(col: Color) -> ImageTexture:
@@ -535,11 +573,11 @@ func _make_card(idx: int) -> Dictionary:
 
 	var nl := Label.new(); nl.add_theme_font_size_override("font_size", 24); nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(nl)
-	var hp_b := _make_bar(Color(0.24, 0.86, 0.44), 16)
+	var hp_t := UiThemeScript.make_trailing_bar(Color(0.24, 0.86, 0.44), 16.0)
 	var atb_b := _make_bar(Color(0.32, 0.78, 1.00), 12)
 	var sup_b := _make_bar(Color(1.00, 0.78, 0.20), 12)
-	vb.add_child(hp_b); vb.add_child(atb_b); vb.add_child(sup_b)
-	return {"panel": p, "style": sb, "portrait": port, "name": nl, "hp": hp_b, "atb": atb_b, "super": sup_b}
+	vb.add_child(hp_t["wrap"] as Control); vb.add_child(atb_b); vb.add_child(sup_b)
+	return {"panel": p, "style": sb, "portrait": port, "name": nl, "hp_t": hp_t, "atb": atb_b, "super": sup_b}
 
 
 func _make_bar(col: Color, h: float) -> ProgressBar:
@@ -591,8 +629,14 @@ func _trigger_action(hero_idx: int, kind: int) -> void:
 		var atk_arr: Array = h["attack"]
 		_cutin_portrait.texture = atk_arr[2] as Texture2D if atk_arr.size() > 2 else null
 		_cutin_label.text = "%s\n%s" % [String(h["name"]).to_upper(), String(h["ult"])]
-		_cutin_timer = 0.65
+		_cutin_timer = 0.75
 		_cutin_panel.visible = true
+		if _cutin_panel.is_inside_tree():
+			_cutin_panel.modulate.a = 0.0
+			_cutin_panel.scale = Vector2(1.12, 0.86)
+			var ctw := _cutin_panel.create_tween().set_parallel(true)
+			ctw.tween_property(_cutin_panel, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_EXPO)
+			ctw.tween_property(_cutin_panel, "scale", Vector2(1.0, 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	elif kind == 1:
 		_shake_timer = 0.20
 		var gs := get_node_or_null("/root/GameState")
@@ -600,26 +644,29 @@ func _trigger_action(hero_idx: int, kind: int) -> void:
 		var dmg := int(base_atk * 2.4 * smult)
 		for e in _enemies:
 			if not bool(e["dead"]):
-				_apply_damage(e, dmg, h["color"] as Color, "-%d" % dmg)
+				_apply_damage(e, dmg, h["color"] as Color, "-%d" % dmg, true)
 	else:
 		_shake_timer = 0.08
 		var ti := _target_enemy_idx
 		if ti < 0 or ti >= _enemies.size() or bool(_enemies[ti]["dead"]):
 			ti = _first_alive_enemy()
 		if ti >= 0:
-			var dmg := int(base_atk * 1.8)
-			_apply_damage(_enemies[ti], dmg, h["color"] as Color, "-%d" % dmg)
+			var is_crit := randf() < 0.22
+			var dmg := int(base_atk * (2.75 if is_crit else 1.8))
+			var col := Color(1.0, 0.88, 0.26) if is_crit else (h["color"] as Color)
+			_apply_damage(_enemies[ti], dmg, col, ("CRIT! -%d" % dmg) if is_crit else ("-%d" % dmg), is_crit)
 
 
-func _apply_damage(e: Dictionary, dmg: int, col: Color, msg: String) -> void:
+func _apply_damage(e: Dictionary, dmg: int, col: Color, msg: String, big_fx: bool = false) -> void:
 	e["hp"] = float(e["hp"]) - float(dmg)
 	e["hit_flash"] = 0.20
-	if dmg >= 90:
+	if dmg >= 90 or big_fx:
 		_hitstop_timer = 0.045
+	_spawn_slash_vfx((e["base_pos"] as Vector3) + Vector3(0, float(e["fly"]), 0), col, big_fx)
 	_hit_particles.position = (e["base_pos"] as Vector3) + Vector3(0, 1.0 + float(e["fly"]), 0.2)
 	_hit_particles.color = col
 	_hit_particles.restart(); _hit_particles.emitting = true
-	_spawn_float_text((e["base_pos"] as Vector3) + Vector3(0, 2.0 + float(e["fly"]), 0), msg, col)
+	_spawn_float_text((e["base_pos"] as Vector3) + Vector3(0, 2.0 + float(e["fly"]), 0), msg, col, big_fx)
 	if float(e["hp"]) <= 0.0:
 		e["dead"] = true
 		(e["root"] as Node3D).visible = false
@@ -629,16 +676,17 @@ func _apply_damage(e: Dictionary, dmg: int, col: Color, msg: String) -> void:
 			battle_finished.emit(true, rw)
 
 
-func _spawn_float_text(world_pos: Vector3, msg: String, col: Color) -> void:
+func _spawn_float_text(world_pos: Vector3, msg: String, col: Color, is_big: bool = false) -> void:
 	var lbl := Label.new()
 	lbl.text = msg
 	lbl.position = _cam.unproject_position(world_pos) - Vector2(60, 20)
-	lbl.add_theme_font_size_override("font_size", 46 if msg.begins_with("ULT") else 40)
+	var fsz := 52 if (is_big or msg.begins_with("ULT") or msg.begins_with("CRIT")) else 40
+	lbl.add_theme_font_size_override("font_size", fsz)
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.08, 0.96))
-	lbl.add_theme_constant_override("outline_size", 6)
+	lbl.add_theme_constant_override("outline_size", 7 if is_big else 5)
 	_ui.add_child(lbl)
-	_float_texts.append({"label": lbl, "age": 0.0})
+	_float_texts.append({"label": lbl, "age": 0.0, "vel": Vector2(randf_range(-55.0, 55.0), -210.0 if is_big else -155.0)})
 
 
 func _process(delta: float) -> void:
@@ -745,20 +793,39 @@ func _process(delta: float) -> void:
 	if not _heroes.is_empty():
 		_active_ring.position = (_heroes[_active_hero_idx]["root"] as Node3D).position + Vector3(0, 0.025, 0)
 
+	var alive_sl: Array = []
+	for sv in _slash_vfx:
+		sv["age"] = float(sv["age"]) + delta
+		var sn: Sprite3D = sv["node"]
+		var sdur: float = float(sv["dur"])
+		if float(sv["age"]) >= sdur:
+			sn.queue_free()
+		else:
+			var p: float = float(sv["age"]) / sdur
+			var sc := 0.55 + p * 1.15
+			sn.scale = Vector3(sc, sc, 1.0)
+			var scol: Color = sv["col"]
+			sn.modulate = Color(scol.r * 1.35, scol.g * 1.35, scol.b * 1.35, 1.0 - p)
+			alive_sl.append(sv)
+	_slash_vfx = alive_sl
+
 	var alive_ft: Array = []
 	for ft in _float_texts:
 		ft["age"] = float(ft["age"]) + delta
 		var lbl: Label = ft["label"]
-		if float(ft["age"]) >= 0.85: lbl.queue_free()
+		if float(ft["age"]) >= 0.90: lbl.queue_free()
 		else:
-			lbl.position.y -= 90.0 * delta
-			lbl.modulate.a = 1.0 - (float(ft["age"]) / 0.85)
+			var vel: Vector2 = ft["vel"]
+			vel.y += 420.0 * delta
+			ft["vel"] = vel
+			lbl.position += vel * delta
+			lbl.modulate.a = clampf(1.0 - (float(ft["age"]) / 0.90), 0.0, 1.0)
 			alive_ft.append(ft)
 	_float_texts = alive_ft
-	_update_hud()
+	_update_hud(delta)
 
 
-func _update_hud() -> void:
+func _update_hud(dt: float = 0.016) -> void:
 	var alive_cnt := 0
 	for e in _enemies:
 		if not bool(e["dead"]): alive_cnt += 1
@@ -769,8 +836,7 @@ func _update_hud() -> void:
 		var slug: String = String(h["slug"])
 		(c["portrait"] as TextureRect).texture = _portraits[slug] as Texture2D if _portraits.has(slug) else null
 		(c["name"] as Label).text = String(h["name"])
-		(c["hp"] as ProgressBar).max_value = float(h["max_hp"])
-		(c["hp"] as ProgressBar).value = float(h["hp"])
+		UiThemeScript.update_trailing_bar(c["hp_t"] as Dictionary, float(h["hp"]), float(h["max_hp"]), dt)
 		(c["atb"] as ProgressBar).value = float(h["atb"]) * 100.0
 		(c["super"] as ProgressBar).value = float(h["super"])
 		(c["style"] as StyleBoxFlat).border_color = Color(1.0, 0.86, 0.28) if i == _active_hero_idx else Color(0.32, 0.36, 0.52, 0.65)
